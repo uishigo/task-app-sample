@@ -26,6 +26,7 @@ interface Props {
  */
 export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, onDragStart, onDragEnd, onDragOver }: Props) {
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const handleUpdate = async (data: TaskFormData) => {
     await onUpdate(task.id, data);
@@ -58,7 +59,7 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
             <button onClick={() => setEditing(true)} style={iconBtn}>
               <Pencil size={14} />
             </button>
-            <button onClick={() => onDelete(task.id)} style={{ ...iconBtn, color: '#ef4444' }}>
+            <button onClick={() => setConfirmingDelete(true)} style={{ ...iconBtn, color: '#ef4444' }}>
               <Trash2 size={14} />
             </button>
           </div>
@@ -96,14 +97,34 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
           <TaskForm initial={task} onSubmit={handleUpdate} onCancel={() => setEditing(false)} />
         </Modal>
       )}
+      {confirmingDelete && (
+        <Modal title="タスクの削除" onClose={() => setConfirmingDelete(false)}>
+          <p style={{ margin: '0 0 20px', color: '#475569', fontSize: 14 }}>
+            「{task.title}」を削除しますか？この操作は元に戻せません。
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button onClick={() => setConfirmingDelete(false)} style={cancelBtn}>キャンセル</button>
+            <button onClick={() => { setConfirmingDelete(false); onDelete(task.id); }} style={deleteBtn}>削除する</button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
 
 
-// 編集・削除ボタン共通のアイコンボタンスタイル
 const iconBtn: React.CSSProperties = {
   background: 'none', border: 'none', cursor: 'pointer',
   color: '#94a3b8', padding: 4, borderRadius: 6,
   display: 'flex', alignItems: 'center',
+};
+
+const cancelBtn: React.CSSProperties = {
+  padding: '8px 16px', borderRadius: 8, border: '1px solid #e2e8f0',
+  background: '#fff', color: '#475569', cursor: 'pointer', fontSize: 14,
+};
+
+const deleteBtn: React.CSSProperties = {
+  padding: '8px 16px', borderRadius: 8, border: 'none',
+  background: '#ef4444', color: '#fff', cursor: 'pointer', fontSize: 14, fontWeight: 600,
 };
