@@ -39,7 +39,7 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
   );
 
   const [datePart = '', timePart = ''] = values.due_date.split('T');
-  const [currentHour = '00', currentMinute = '00'] = timePart.split(':');
+  const [currentHour = '00', currentMinute = '00'] = timePart ? timePart.split(':') : [];
 
   const handleDatePartChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const d = e.target.value;
