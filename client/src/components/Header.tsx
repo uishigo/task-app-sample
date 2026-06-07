@@ -1,12 +1,13 @@
-import { LogOut } from 'lucide-react';
+import { LogOut, Bell } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 
 interface Props {
   session: Session;
   onSignOut: () => void;
+  onOpenNotificationSettings: () => void;
 }
 
-export function Header({ session, onSignOut }: Props) {
+export function Header({ session, onSignOut, onOpenNotificationSettings }: Props) {
   return (
     <header style={{
       background: '#1e293b',
@@ -20,6 +21,22 @@ export function Header({ session, onSignOut }: Props) {
       <span style={{ fontWeight: 700, fontSize: 18 }}>Task App</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ fontSize: 13, color: '#94a3b8' }}>{session.user.email}</span>
+        <button
+          onClick={onOpenNotificationSettings}
+          title="アラート設定"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            background: 'none',
+            border: '1px solid #475569',
+            color: '#94a3b8',
+            borderRadius: 8,
+            padding: '4px 10px',
+            cursor: 'pointer',
+          }}
+        >
+          <Bell size={14} />
+        </button>
         <button
           onClick={onSignOut}
           style={{

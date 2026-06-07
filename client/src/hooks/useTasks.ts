@@ -24,13 +24,15 @@ export function useTasks(userId: string | undefined) {
   }, []);
 
   const addTask = async (form: TaskFormData) => {
-    const payload = { ...form, due_date: form.due_date || null };
+    const payload = { ...form, due_date: form.due_date ? new Date(form.due_date).toISOString() : null };
     const { data } = await axios.post<Task>(`${API}/tasks`, payload);
     setTasks((prev) => [data, ...prev]);
   };
 
   const updateTask = async (id: number, form: Partial<TaskFormData>) => {
-    const payload = 'due_date' in form ? { ...form, due_date: form.due_date || null } : form;
+    const payload = 'due_date' in form
+      ? { ...form, due_date: form.due_date ? new Date(form.due_date).toISOString() : null }
+      : form;
     const { data } = await axios.put<Task>(`${API}/tasks/${id}`, payload);
     setTasks((prev) => prev.map((t) => (t.id === id ? data : t)));
   };

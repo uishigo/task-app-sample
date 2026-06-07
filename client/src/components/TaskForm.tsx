@@ -14,9 +14,14 @@ const MINUTES = ['00', '10', '20', '30', '40', '50'];
 
 function toDatetimeLocalValue(value: string): string {
   if (!value) return '';
-  const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/);
-  if (!match) return '';
-  return `${match[1]}T${match[2] ?? '00:00'}`;
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return '';
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 interface Props {

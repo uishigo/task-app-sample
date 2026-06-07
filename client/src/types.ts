@@ -20,3 +20,10 @@ export interface TaskFormData {
   priority: TaskPriority;
   due_date: string;
 }
+
+export type NotificationUnit = 'hours' | 'days';
+
+export interface NotificationSettings {
+  unit: NotificationUnit;
+  value: number;
+}

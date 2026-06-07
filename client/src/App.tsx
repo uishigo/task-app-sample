@@ -1,12 +1,18 @@
+import { useState } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { useTasks } from './hooks/useTasks';
+import { useNotificationSettings } from './hooks/useNotificationSettings';
 import { AuthForm } from './components/AuthForm';
 import { Header } from './components/Header';
 import { TaskBoard } from './components/TaskBoard';
+import { DeadlineAlert } from './components/DeadlineAlert';
+import { NotificationSettingsModal } from './components/NotificationSettingsModal';
 
 function App() {
   const { session, loading, signOut } = useAuth();
   const { tasks, loading: tasksLoading, error, addTask, updateTask, deleteTask } = useTasks(session?.user.id);
+  const { settingsList, updateSettingsList } = useNotificationSettings();
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   if (loading) {
     return (
@@ -22,7 +28,12 @@ function App() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f1f5f9' }}>
-      <Header session={session} onSignOut={signOut} />
+      <Header
+        session={session}
+        onSignOut={signOut}
+        onOpenNotificationSettings={() => setShowSettingsModal(true)}
+      />
+      <DeadlineAlert tasks={tasks} settingsList={settingsList} />
       <TaskBoard
         tasks={tasks}
         loading={tasksLoading}
@@ -31,6 +42,13 @@ function App() {
         onUpdate={updateTask}
         onDelete={deleteTask}
       />
+      {showSettingsModal && (
+        <NotificationSettingsModal
+          settingsList={settingsList}
+          onSave={updateSettingsList}
+          onClose={() => setShowSettingsModal(false)}
+        />
+      )}
     </div>
   );
 }

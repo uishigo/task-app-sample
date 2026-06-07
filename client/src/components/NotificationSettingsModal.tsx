@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { Modal } from './Modal';
+import type { NotificationSettings, NotificationUnit } from '../types';
+
+interface Props {
+  settingsList: NotificationSettings[];
+  onSave: (settingsList: NotificationSettings[]) => void;
+  onClose: () => void;
+}
+
+export function NotificationSettingsModal({ settingsList, onSave, onClose }: Props) {
+  const [list, setList] = useState<NotificationSettings[]>(settingsList);
+
+  const updateItem = (index: number, patch: Partial<NotificationSettings>) => {
+    setList(prev => prev.map((item, i) => {
+      if (i !== index) return item;
+      const next = { ...item, ...patch };
+      if (next.unit === 'hours' && next.value > 23) next.value = 23;
+      if (next.unit === 'days' && next.value > 7) next.value = 7;
+      return next;
+    }));
+  };
+
+  const removeItem = (index: number) => {
+    setList(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const addItem = () => {
+    if (list.length >= 5) return;
+    setList(prev => [...prev, { unit: 'hours', value: 1 }]);
+  };
+
+  const handleValueChange = (index: number, raw: string, unit: NotificationUnit) => {
+    const n = parseInt(raw);
+    if (isNaN(n)) return;
+    const max = unit === 'hours' ? 23 : 7;
+    updateItem(index, { value: Math.min(max, Math.max(1, n)) });
+  };
+
+  return (
+    <Modal title="期限アラート設定" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 0' }}>
+        {list.map((item, i) => (
+          <div
+            key={i}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 12px',
+              border: '1px solid #e5e7eb',
+              borderRadius: 8,
+              background: '#f9fafb',
+            }}
+          >
+            <div style={{ display: 'flex', gap: 16, flex: 1 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
+                <input
+                  type="radio"
+                  checked={item.unit === 'hours'}
+                  onChange={() => updateItem(i, { unit: 'hours' })}
+                />
+                時間前
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
+                <input
+                  type="radio"
+                  checked={item.unit === 'days'}
+                  onChange={() => updateItem(i, { unit: 'days' })}
+                />
+                日前
+              </label>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={item.unit === 'hours' ? 23 : 7}
+              value={item.value}
+              onChange={e => handleValueChange(i, e.target.value, item.unit)}
+              style={{
+                width: 60,
+                padding: '4px 8px',
+                border: '1px solid #d1d5db',
+                borderRadius: 6,
+                fontSize: 14,
+                textAlign: 'center',
+              }}
+            />
+            <span style={{ fontSize: 13, color: '#6b7280', minWidth: 20 }}>
+              {item.unit === 'hours' ? '時間' : '日'}
+            </span>
+            <button
+              onClick={() => removeItem(i)}
+              aria-label="削除"
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: '#ef4444',
+                padding: 4,
+                display: 'flex',
+              }}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+
+        {list.length < 5 && (
+          <button
+            onClick={addItem}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              padding: '8px',
+              border: '1px dashed #d1d5db',
+              borderRadius: 8,
+              background: 'none',
+              cursor: 'pointer',
+              color: '#6b7280',
+              fontSize: 13,
+            }}
+          >
+            <Plus size={14} />
+            アラートを追加（{list.length}/5）
+          </button>
+        )}
+
+        <div style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: 8,
+          paddingTop: 12,
+          marginTop: 4,
+          borderTop: '1px solid #e5e7eb',
+        }}>
+          <button
+            onClick={onClose}
+            style={{
+              padding: '6px 16px',
+              border: '1px solid #d1d5db',
+              borderRadius: 6,
+              background: '#fff',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            キャンセル
+          </button>
+          <button
+            onClick={() => { onSave(list); onClose(); }}
+            style={{
+              padding: '6px 16px',
+              border: 'none',
+              borderRadius: 6,
+              background: '#2563eb',
+              color: '#fff',
+              cursor: 'pointer',
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            保存
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
