@@ -16,6 +16,8 @@ export interface Task {
   user_id: string;
   created_at: string;
   updated_at: string | null;
+  /** カラム内の表示順。小さい値が上に表示される。null は未設定（カラム末尾に表示） */
+  sort_order: number | null;
 }
 
 /** タスク作成・更新フォームで扱うデータ。id や自動生成フィールドを含まない */

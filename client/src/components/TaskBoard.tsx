@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { statusColors } from '../styles';
 import type { Task, TaskFormData, TaskStatus, NotificationSettings } from '../types';
+import type { ReorderItem } from '../hooks/useTasks';
 import { TaskCard } from './TaskCard';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
@@ -41,6 +42,7 @@ interface Props {
   onAdd: (data: TaskFormData) => Promise<void>;
   onUpdate: (id: number, data: Partial<TaskFormData>) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  onReorder: (orders: ReorderItem[]) => Promise<void>;
 }
 
 /** カンバンボードに表示するカラムの順序 */
@@ -50,7 +52,7 @@ const columns: TaskStatus[] = ['todo', 'in_progress', 'done'];
  * 3 カラム構成のカンバンボード。
  * ソート切替・タスク新規作成・ドラッグ＆ドロップによるステータス変更に対応する。
  */
-export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate, onDelete }: Props) {
+export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate, onDelete, onReorder }: Props) {
   const [creating, setCreating] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('none');
   const {
@@ -62,7 +64,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
     handleCardDragOver,
     handleColumnDragOver,
     handleDrop,
-  } = useDragAndDrop(tasks, onUpdate);
+  } = useDragAndDrop(tasks, onReorder);
 
   const handleAdd = async (data: TaskFormData) => {
     await onAdd(data);
@@ -112,7 +114,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
         {columns.map((status) => {
           const col = statusColors[status];
-          // userOrder を反映した並び順でカードを取得し、ソートキーがある場合さらに並べ替える
+          // DB の sort_order を反映した並び順でカードを取得し、ソートキーがある場合さらに並べ替える
           const colTasks = getColumnTasks(status);
           const filtered = sortKey === 'none' ? colTasks : sortTasks(colTasks, sortKey);
           const isDropCol = dropTarget?.status === status && draggingId !== null;

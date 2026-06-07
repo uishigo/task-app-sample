@@ -19,7 +19,7 @@ import { NotificationSettingsModal } from './components/NotificationSettingsModa
  */
 function App() {
   const { session, loading, isRecoveryMode, signOut } = useAuth();
-  const { tasks, loading: tasksLoading, error, addTask, updateTask, deleteTask } = useTasks(session?.user.id);
+  const { tasks, loading: tasksLoading, error, addTask, updateTask, deleteTask, reorderTasks } = useTasks(session?.user.id);
   const { settingsList, updateSettingsList } = useNotificationSettings();
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
@@ -55,6 +55,7 @@ function App() {
         onAdd={addTask}
         onUpdate={updateTask}
         onDelete={deleteTask}
+        onReorder={reorderTasks}
       />
       {showSettingsModal && (
         <NotificationSettingsModal

@@ -70,19 +70,20 @@ function validateTask(body) {
   return errors;
 }
 
-/** 認証ユーザーのタスク一覧を作成日時の降順で返す */
+/** 認証ユーザーのタスク一覧を sort_order 昇順（null は末尾）で返す */
 app.get('/api/tasks', authenticate, async (req, res) => {
   const { data, error } = await supabase
     .from('tasks')
     .select('*')
     .eq('user_id', req.user.id)
+    .order('sort_order', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false });
 
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 });
 
-/** タスクを新規作成する。title は必須、その他はデフォルト値あり */
+/** タスクを新規作成する。title は必須、sort_order は同一ステータスの最大値 +1 で自動採番 */
 app.post('/api/tasks', authenticate, async (req, res) => {
   const { title, description = '', status = 'todo', priority = 'medium', due_date = null } = req.body;
 
@@ -90,9 +91,22 @@ app.post('/api/tasks', authenticate, async (req, res) => {
   if (!title || title.trim().length === 0) errors.push('title is required');
   if (errors.length > 0) return res.status(400).json({ errors });
 
+  // 同一ユーザー・同一ステータスの最大 sort_order を取得して +1 する
+  const { data: maxRow } = await supabase
+    .from('tasks')
+    .select('sort_order')
+    .eq('user_id', req.user.id)
+    .eq('status', status)
+    .not('sort_order', 'is', null)
+    .order('sort_order', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const sort_order = maxRow?.sort_order != null ? maxRow.sort_order + 1 : 0;
+
   const { data, error } = await supabase
     .from('tasks')
-    .insert({ title, description, status, priority, due_date, user_id: req.user.id })
+    .insert({ title, description, status, priority, due_date, user_id: req.user.id, sort_order })
     .select()
     .single();
 
@@ -112,12 +126,15 @@ app.put('/api/tasks/:id', authenticate, async (req, res) => {
   const errors = validateTask({ title, description, status, priority });
   if (errors.length > 0) return res.status(400).json({ errors });
 
+  const { sort_order } = req.body;
+
   const updates = {};
   if (title !== undefined) updates.title = title;
   if (description !== undefined) updates.description = description;
   if (status !== undefined) updates.status = status;
   if (priority !== undefined) updates.priority = priority;
   if (due_date !== undefined) updates.due_date = due_date;
+  if (sort_order !== undefined) updates.sort_order = sort_order;
   updates.updated_at = new Date().toISOString();
 
   const { data, error } = await supabase
@@ -131,6 +148,39 @@ app.put('/api/tasks/:id', authenticate, async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'Task not found' });
   res.json(data);
+});
+
+/**
+ * 複数タスクの sort_order（と任意で status）を一括更新する。
+ * ドラッグ＆ドロップ後の並び順永続化に使用する。
+ * Body: { orders: [{id, sort_order, status?}] }
+ */
+app.patch('/api/tasks/reorder', authenticate, async (req, res) => {
+  const { orders } = req.body;
+  if (!Array.isArray(orders) || orders.length === 0) {
+    return res.status(400).json({ error: 'orders must be a non-empty array' });
+  }
+
+  const timestamp = new Date().toISOString();
+  const updates = orders.map(({ id, sort_order, status }) => {
+    const patch = { sort_order, updated_at: timestamp };
+    if (status !== undefined) {
+      if (!VALID_STATUSES.includes(status)) {
+        return Promise.resolve({ error: { message: `invalid status: ${status}` } });
+      }
+      patch.status = status;
+    }
+    return supabase
+      .from('tasks')
+      .update(patch)
+      .eq('id', id)
+      .eq('user_id', req.user.id);
+  });
+
+  const results = await Promise.all(updates);
+  const failed = results.find(r => r.error);
+  if (failed) return res.status(500).json({ error: failed.error.message });
+  res.status(204).send();
 });
 
 /** タスクを削除する。204 No Content を返す */

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Task, TaskFormData, TaskStatus } from '../types';
+import type { Task, TaskStatus } from '../types';
+import type { ReorderItem } from './useTasks';
 
 /** ドロップ先のカラムと挿入位置を表す */
 interface DropTarget {
@@ -11,33 +12,21 @@ interface DropTarget {
 /**
  * カンバンボードのドラッグ＆ドロップ操作を管理するフック。
  * - ドラッグ中のカード ID と挿入位置をステートで保持する
- * - userOrder でクライアント側の並び順を管理し、サーバーには status 変更のみ送信する
- *   （並び順はサーバーに永続化せず、リロードでデフォルト順に戻る）
+ * - ドロップ時に影響するカラム全体の sort_order を再計算して onReorder に渡す
+ * - ステータス変更も onReorder の orders に含めて一括送信する
  */
 export function useDragAndDrop(
   tasks: Task[],
-  onUpdate: (id: number, data: Partial<TaskFormData>) => Promise<void>
+  onReorder: (orders: ReorderItem[]) => Promise<void>
 ) {
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  /** ステータスごとのカード ID の並び順。ユーザー操作によってのみ更新される */
-  const [userOrder, setUserOrder] = useState<Record<TaskStatus, number[]>>({
-    todo: [], in_progress: [], done: [],
-  });
 
-  /**
-   * 指定ステータスのカードを userOrder に従った順で返す。
-   * userOrder に含まれないカード（新規追加分など）は末尾に追加される。
-   */
-  const getColumnTasks = (status: TaskStatus): Task[] => {
-    const statusTasks = tasks.filter(t => t.status === status);
-    const orderedIds = userOrder[status].filter(id => statusTasks.some(t => t.id === id));
-    const newTasks = statusTasks.filter(t => !userOrder[status].includes(t.id));
-    return [
-      ...orderedIds.map(id => statusTasks.find(t => t.id === id)!),
-      ...newTasks,
-    ];
-  };
+  /** 指定ステータスのカードを sort_order 昇順（null は末尾）で返す */
+  const getColumnTasks = (status: TaskStatus): Task[] =>
+    tasks
+      .filter((t) => t.status === status)
+      .sort((a, b) => (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity));
 
   const handleDragStart = (id: number) => setDraggingId(id);
 
@@ -62,9 +51,8 @@ export function useDragAndDrop(
     if (isTop) {
       setDropTarget({ status, insertBeforeId: targetId });
     } else {
-      // カードの下半分 → 次のカードの前、または末尾に挿入
       const colTasks = getColumnTasks(status);
-      const idx = colTasks.findIndex(t => t.id === targetId);
+      const idx = colTasks.findIndex((t) => t.id === targetId);
       const nextId = idx < colTasks.length - 1 ? colTasks[idx + 1].id : null;
       setDropTarget({ status, insertBeforeId: nextId });
     }
@@ -79,40 +67,46 @@ export function useDragAndDrop(
 
   /**
    * ドロップ確定時の処理。
-   * 1. userOrder を更新してクライアント側の並び順を変える
-   * 2. ステータスが変わった場合のみ onUpdate（API 呼び出し）を行う
+   * 影響するカラム（移動元・移動先）の全カードに連番の sort_order を付けて
+   * onReorder に渡す。ステータス変更がある場合は移動カードの orders にも含める。
    */
   const handleDrop = (e: React.DragEvent<HTMLDivElement>, status: TaskStatus) => {
     e.preventDefault();
     if (draggingId === null) return;
 
     const taskId = draggingId;
-    const fromTask = tasks.find(t => t.id === taskId);
+    const fromTask = tasks.find((t) => t.id === taskId);
     if (!fromTask) return;
 
     const fromStatus = fromTask.status;
+    const statusChanged = fromStatus !== status;
     const insertBeforeId = dropTarget?.insertBeforeId ?? null;
 
-    setUserOrder(prev => {
-      const next: Record<TaskStatus, number[]> = { ...prev };
-      // 元カラムからドラッグ対象を除去する
-      next[fromStatus] = prev[fromStatus].filter(id => id !== taskId);
-      // 同一カラム内移動の場合は既に除去済みの配列を使う（二重挿入防止）
-      const baseTarget = (fromStatus === status ? next[fromStatus] : prev[status]).filter(id => id !== taskId);
-      if (insertBeforeId === null) {
-        next[status] = [...baseTarget, taskId];
-      } else {
-        const idx = baseTarget.indexOf(insertBeforeId);
-        const arr = [...baseTarget];
-        arr.splice(idx === -1 ? arr.length : idx, 0, taskId);
-        next[status] = arr;
-      }
-      return next;
+    // 移動先カラムの新しい並び順を構築する
+    const destTasks = getColumnTasks(status).filter((t) => t.id !== taskId);
+    const insertIdx = insertBeforeId === null
+      ? destTasks.length
+      : destTasks.findIndex((t) => t.id === insertBeforeId);
+    const newDest = [...destTasks];
+    newDest.splice(insertIdx === -1 ? newDest.length : insertIdx, 0, fromTask);
+
+    const orders: ReorderItem[] = [];
+
+    // 移動先カラムの sort_order を 0 始まりの連番で設定する
+    newDest.forEach((t, i) => {
+      const item: ReorderItem = { id: t.id, sort_order: i };
+      if (t.id === taskId && statusChanged) item.status = status;
+      orders.push(item);
     });
 
-    if (fromStatus !== status) {
-      onUpdate(taskId, { status });
+    // ステータスが変わった場合は移動元カラムも再採番する
+    if (statusChanged) {
+      getColumnTasks(fromStatus)
+        .filter((t) => t.id !== taskId)
+        .forEach((t, i) => orders.push({ id: t.id, sort_order: i }));
     }
+
+    onReorder(orders);
 
     setDraggingId(null);
     setDropTarget(null);

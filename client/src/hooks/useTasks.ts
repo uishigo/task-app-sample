@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { supabase } from '../supabase';
-import type { Task, TaskFormData } from '../types';
+import type { Task, TaskFormData, TaskStatus } from '../types';
+
+/** ドラッグ＆ドロップ後に一括送信する並び順データ */
+export interface ReorderItem {
+  id: number;
+  sort_order: number;
+  status?: TaskStatus;
+}
 
 const API = import.meta.env.VITE_API_URL as string;
 
@@ -51,6 +58,25 @@ export function useTasks(userId: string | undefined) {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  /**
+   * ドラッグ＆ドロップ後の並び順を一括永続化する。
+   * ローカルを楽観的更新してから PATCH リクエストを送信し、失敗時は再取得で巻き戻す。
+   */
+  const reorderTasks = async (orders: ReorderItem[]) => {
+    setTasks((prev) =>
+      prev.map((t) => {
+        const o = orders.find((o) => o.id === t.id);
+        if (!o) return t;
+        return { ...t, sort_order: o.sort_order, ...(o.status !== undefined ? { status: o.status } : {}) };
+      })
+    );
+    try {
+      await axios.patch(`${API}/tasks/reorder`, { orders });
+    } catch {
+      fetchTasks();
+    }
+  };
+
   useEffect(() => {
     if (!userId) return;
 
@@ -72,5 +98,5 @@ export function useTasks(userId: string | undefined) {
     };
   }, [userId, fetchTasks]);
 
-  return { tasks, loading, error, addTask, updateTask, deleteTask };
+  return { tasks, loading, error, addTask, updateTask, deleteTask, reorderTasks };
 }
