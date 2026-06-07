@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pencil, Trash2, ChevronRight } from 'lucide-react';
-import { badge, priorityColors, statusColors } from '../styles';
+import { Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { badge, priorityColors } from '../styles';
 import type { Task, TaskFormData, TaskStatus } from '../types';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
@@ -20,6 +20,13 @@ export function TaskCard({ task, onUpdate, onDelete }: Props) {
     const idx = statusOrder.indexOf(task.status);
     if (idx < statusOrder.length - 1) {
       onUpdate(task.id, { status: statusOrder[idx + 1] });
+    }
+  };
+
+  const prevStatus = () => {
+    const idx = statusOrder.indexOf(task.status);
+    if (idx > 0) {
+      onUpdate(task.id, { status: statusOrder[idx - 1] });
     }
   };
 
@@ -57,11 +64,18 @@ export function TaskCard({ task, onUpdate, onDelete }: Props) {
           {task.due_date && (
             <span style={{ fontSize: 11, color: '#94a3b8' }}>期日: {task.due_date}</span>
           )}
-          {task.status !== 'done' && (
-            <button onClick={nextStatus} style={{ ...iconBtn, marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 2, fontSize: 11, color: '#2563eb' }}>
-              次へ <ChevronRight size={12} />
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>
+            {task.status !== 'todo' && (
+              <button onClick={prevStatus} style={{ ...iconBtn, display: 'flex', alignItems: 'center', gap: 2, fontSize: 11, color: '#64748b' }}>
+                <ChevronLeft size={12} /> 前へ
+              </button>
+            )}
+            {task.status !== 'done' && (
+              <button onClick={nextStatus} style={{ ...iconBtn, display: 'flex', alignItems: 'center', gap: 2, fontSize: 11, color: '#2563eb' }}>
+                次へ <ChevronRight size={12} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
       {editing && (
