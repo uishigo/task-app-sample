@@ -2,18 +2,13 @@ import { useState, useMemo } from 'react';
 import { X, Bell } from 'lucide-react';
 import type { Task, NotificationSettings } from '../types';
 import { toMs, getTierColors, settingLabel } from '../utils/deadlineColor';
+import { formatDueDateShort } from '../utils/dateFormat';
 
 interface Props {
   tasks: Task[];
   settingsList: NotificationSettings[];
 }
 
-function formatDueDate(dueDate: string): string {
-  const d = new Date(dueDate);
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  return `${month}/${day} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-}
 
 function dismissKey(task: Task): string {
   return `${task.id}:${task.due_date ?? ''}`;
@@ -97,7 +92,7 @@ export function DeadlineAlert({ tasks, settingsList }: Props) {
                 >
                   {task.title}
                   <span style={{ color: tier.color.accent, marginLeft: 4 }}>
-                    {formatDueDate(task.due_date!)}
+                    {formatDueDateShort(task.due_date!)}
                   </span>
                   <button
                     onClick={() => dismissTask(task)}

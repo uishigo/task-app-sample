@@ -1,4 +1,5 @@
 import { useForm } from '../hooks/useForm';
+import { formLabel, formInput } from '../styles';
 import type { Task, TaskFormData } from '../types';
 
 const defaultForm: TaskFormData = {
@@ -72,39 +73,39 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
   return (
     <form onSubmit={handleSubmit}>
       <div style={{ marginBottom: 14 }}>
-        <label style={labelStyle}>タイトル *</label>
+        <label style={formLabel}>タイトル *</label>
         <input
           name="title"
           value={values.title}
           onChange={handleChange}
           required
           maxLength={100}
-          style={inputStyle}
+          style={formInput}
         />
       </div>
       <div style={{ marginBottom: 14 }}>
-        <label style={labelStyle}>説明</label>
+        <label style={formLabel}>説明</label>
         <textarea
           name="description"
           value={values.description}
           onChange={handleChange}
           maxLength={1000}
           rows={3}
-          style={{ ...inputStyle, resize: 'vertical' }}
+          style={{ ...formInput, resize: 'vertical' }}
         />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
         <div>
-          <label style={labelStyle}>ステータス</label>
-          <select name="status" value={values.status} onChange={handleChange} style={inputStyle}>
+          <label style={formLabel}>ステータス</label>
+          <select name="status" value={values.status} onChange={handleChange} style={formInput}>
             <option value="todo">Todo</option>
             <option value="in_progress">In Progress</option>
             <option value="done">Done</option>
           </select>
         </div>
         <div>
-          <label style={labelStyle}>優先度</label>
-          <select name="priority" value={values.priority} onChange={handleChange} style={inputStyle}>
+          <label style={formLabel}>優先度</label>
+          <select name="priority" value={values.priority} onChange={handleChange} style={formInput}>
             <option value="high">High</option>
             <option value="medium">Medium</option>
             <option value="low">Low</option>
@@ -112,19 +113,19 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
         </div>
       </div>
       <div style={{ marginBottom: 20 }}>
-        <label style={labelStyle}>期日</label>
+        <label style={formLabel}>期日</label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: 6, alignItems: 'center' }}>
           <input
             type="date"
             value={datePart}
             onChange={handleDatePartChange}
-            style={inputStyle}
+            style={formInput}
           />
           <select
             value={currentHour}
             onChange={handleHourChange}
             disabled={!datePart}
-            style={{ ...inputStyle, width: 'auto' }}
+            style={{ ...formInput, width: 'auto' }}
           >
             {HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
           </select>
@@ -133,7 +134,7 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
             value={currentMinute}
             onChange={handleMinuteChange}
             disabled={!datePart}
-            style={{ ...inputStyle, width: 'auto' }}
+            style={{ ...formInput, width: 'auto' }}
           >
             {MINUTES.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
@@ -147,14 +148,6 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
   );
 }
 
-const labelStyle: React.CSSProperties = {
-  display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 5,
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '7px 10px', border: '1px solid #d1d5db',
-  borderRadius: 8, fontSize: 14, boxSizing: 'border-box',
-};
 
 const submitBtnStyle: React.CSSProperties = {
   padding: '8px 20px', background: '#2563eb', color: '#fff',

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useForm } from '../hooks/useForm';
+import { formLabel, formInput } from '../styles';
 
 const initial = { email: '', password: '' };
 
@@ -39,18 +40,18 @@ export function AuthForm() {
         </h2>
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 16 }}>
-            <label style={labelStyle}>メールアドレス</label>
+            <label style={formLabel}>メールアドレス</label>
             <input
               type="email"
               name="email"
               value={values.email}
               onChange={handleChange}
               required
-              style={inputStyle}
+              style={formInput}
             />
           </div>
           <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>パスワード</label>
+            <label style={formLabel}>パスワード</label>
             <input
               type="password"
               name="password"
@@ -58,7 +59,7 @@ export function AuthForm() {
               onChange={handleChange}
               required
               minLength={6}
-              style={inputStyle}
+              style={formInput}
             />
           </div>
           {error && (
@@ -82,23 +83,6 @@ export function AuthForm() {
   );
 }
 
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 13,
-  fontWeight: 600,
-  color: '#374151',
-  marginBottom: 6,
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '8px 12px',
-  border: '1px solid #d1d5db',
-  borderRadius: 8,
-  fontSize: 14,
-  outline: 'none',
-  boxSizing: 'border-box',
-};
 
 const btnStyle: React.CSSProperties = {
   width: '100%',

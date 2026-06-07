@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { TaskPriority, TaskStatus } from './types';
 
 export const statusColors: Record<TaskStatus, { bg: string; text: string; label: string }> = {
@@ -12,7 +13,16 @@ export const priorityColors: Record<TaskPriority, { bg: string; text: string; la
   low: { bg: '#f0fdf4', text: '#16a34a', label: 'Low' },
 };
 
-export const badge = (colors: { bg: string; text: string }): React.CSSProperties => ({
+export const formLabel: CSSProperties = {
+  display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6,
+};
+
+export const formInput: CSSProperties = {
+  width: '100%', padding: '8px 12px', border: '1px solid #d1d5db',
+  borderRadius: 8, fontSize: 14, boxSizing: 'border-box',
+};
+
+export const badge = (colors: { bg: string; text: string }): CSSProperties => ({
   backgroundColor: colors.bg,
   color: colors.text,
   padding: '2px 8px',

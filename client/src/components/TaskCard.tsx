@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { badge, priorityColors } from '../styles';
 import type { Task, TaskFormData, NotificationSettings } from '../types';
 import { getDeadlineColor } from '../utils/deadlineColor';
+import { formatDueDateFull } from '../utils/dateFormat';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
 
@@ -73,10 +74,10 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
                 padding: '1px 6px',
                 fontWeight: 600,
               }}>
-                期限: {formatDueDate(task.due_date)}
+                期限: {formatDueDateFull(task.due_date)}
               </span>
             ) : (
-              <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDate(task.due_date)}</span>
+              <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDateFull(task.due_date)}</span>
             )
           )}
         </div>
@@ -90,16 +91,6 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
   );
 }
 
-function formatDueDate(value: string): string {
-  const d = new Date(value);
-  if (isNaN(d.getTime())) return value;
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  return `${year}/${month}/${day} ${hours}:${minutes}`;
-}
 
 const iconBtn: React.CSSProperties = {
   background: 'none', border: 'none', cursor: 'pointer',
