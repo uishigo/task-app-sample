@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { badge, priorityColors } from '../styles';
-import type { Task, TaskFormData, TaskStatus, NotificationSettings } from '../types';
+import type { Task, TaskFormData, NotificationSettings } from '../types';
 import { getDeadlineColor } from '../utils/deadlineColor';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
@@ -17,24 +17,8 @@ interface Props {
   onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
 }
 
-const statusOrder: TaskStatus[] = ['todo', 'in_progress', 'done'];
-
 export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, onDragStart, onDragEnd, onDragOver }: Props) {
   const [editing, setEditing] = useState(false);
-
-  const nextStatus = () => {
-    const idx = statusOrder.indexOf(task.status);
-    if (idx < statusOrder.length - 1) {
-      onUpdate(task.id, { status: statusOrder[idx + 1] });
-    }
-  };
-
-  const prevStatus = () => {
-    const idx = statusOrder.indexOf(task.status);
-    if (idx > 0) {
-      onUpdate(task.id, { status: statusOrder[idx - 1] });
-    }
-  };
 
   const handleUpdate = async (data: TaskFormData) => {
     await onUpdate(task.id, data);
@@ -95,18 +79,6 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
               <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDate(task.due_date)}</span>
             )
           )}
-          <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>
-            {task.status !== 'todo' && (
-              <button onClick={prevStatus} style={{ ...iconBtn, display: 'flex', alignItems: 'center', gap: 2, fontSize: 11, color: '#64748b' }}>
-                <ChevronLeft size={12} /> 前へ
-              </button>
-            )}
-            {task.status !== 'done' && (
-              <button onClick={nextStatus} style={{ ...iconBtn, display: 'flex', alignItems: 'center', gap: 2, fontSize: 11, color: '#2563eb' }}>
-                次へ <ChevronRight size={12} />
-              </button>
-            )}
-          </div>
         </div>
       </div>
       {editing && (
