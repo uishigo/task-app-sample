@@ -22,13 +22,13 @@ function settingLabel(s: NotificationSettings): string {
   return `${s.value}${s.unit === 'hours' ? '時間' : '日'}以内`;
 }
 
-// 赤→橙→黄→薄緑→緑 の5段階。tierIndex=0が最も緊急
+// 赤→橙→アンバー→黄→薄黄 の5段階。tierIndex=0が最も緊急
 const COLOR_STOPS = [
   { bg: '#fee2e2', border: '#fca5a5', text: '#991b1b', accent: '#dc2626' },
   { bg: '#ffedd5', border: '#fdba74', text: '#9a3412', accent: '#ea580c' },
+  { bg: '#fef3c7', border: '#fcd34d', text: '#92400e', accent: '#d97706' },
   { bg: '#fefce8', border: '#fde68a', text: '#854d0e', accent: '#ca8a04' },
-  { bg: '#f0fdf4', border: '#bbf7d0', text: '#166534', accent: '#16a34a' },
-  { bg: '#dcfce7', border: '#6ee7b7', text: '#065f46', accent: '#059669' },
+  { bg: '#fffbeb', border: '#fde047', text: '#713f12', accent: '#a16207' },
 ];
 
 function getTierColors(n: number) {

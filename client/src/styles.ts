@@ -1,9 +1,9 @@
 import type { TaskPriority, TaskStatus } from './types';
 
 export const statusColors: Record<TaskStatus, { bg: string; text: string; label: string }> = {
-  todo: { bg: '#e2e8f0', text: '#475569', label: 'Todo' },
-  in_progress: { bg: '#dbeafe', text: '#1d4ed8', label: 'In Progress' },
-  done: { bg: '#dcfce7', text: '#15803d', label: 'Done' },
+  todo: { bg: '#f1f5f9', text: '#64748b', label: 'Todo' },
+  in_progress: { bg: '#f1f5f9', text: '#64748b', label: 'In Progress' },
+  done: { bg: '#f1f5f9', text: '#64748b', label: 'Done' },
 };
 
 export const priorityColors: Record<TaskPriority, { bg: string; text: string; label: string }> = {
