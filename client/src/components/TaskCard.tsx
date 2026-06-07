@@ -11,11 +11,15 @@ interface Props {
   settingsList: NotificationSettings[];
   onUpdate: (id: number, data: Partial<TaskFormData>) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  isDragging?: boolean;
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
+  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
 }
 
 const statusOrder: TaskStatus[] = ['todo', 'in_progress', 'done'];
 
-export function TaskCard({ task, settingsList, onUpdate, onDelete }: Props) {
+export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, onDragStart, onDragEnd, onDragOver }: Props) {
   const [editing, setEditing] = useState(false);
 
   const nextStatus = () => {
@@ -41,10 +45,19 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete }: Props) {
 
   return (
     <>
-      <div style={{
-        background: '#fff', borderRadius: 10, padding: 14,
-        boxShadow: '0 1px 4px rgba(0,0,0,0.07)', marginBottom: 10,
-      }}>
+      <div
+        draggable={true}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        onDragOver={onDragOver}
+        style={{
+          background: '#fff', borderRadius: 10, padding: 14,
+          boxShadow: '0 1px 4px rgba(0,0,0,0.07)', marginBottom: 10,
+          opacity: isDragging ? 0.4 : 1,
+          cursor: 'grab',
+          transition: 'opacity 0.15s',
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
           <span style={{ fontWeight: 600, fontSize: 14, color: '#1e293b', flex: 1, wordBreak: 'break-word' }}>
             {task.title}

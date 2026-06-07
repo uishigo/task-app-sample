@@ -35,13 +35,94 @@ interface Props {
 
 const columns: TaskStatus[] = ['todo', 'in_progress', 'done'];
 
+interface DropTarget {
+  status: TaskStatus;
+  insertBeforeId: number | null;
+}
+
 export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate, onDelete }: Props) {
   const [creating, setCreating] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('none');
+  const [userOrder, setUserOrder] = useState<Record<TaskStatus, number[]>>({ todo: [], in_progress: [], done: [] });
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+
+  const getColumnTasks = (status: TaskStatus): Task[] => {
+    const statusTasks = tasks.filter(t => t.status === status);
+    const orderedIds = userOrder[status].filter(id => statusTasks.some(t => t.id === id));
+    const newTasks = statusTasks.filter(t => !userOrder[status].includes(t.id));
+    return [
+      ...orderedIds.map(id => statusTasks.find(t => t.id === id)!),
+      ...newTasks,
+    ];
+  };
 
   const handleAdd = async (data: TaskFormData) => {
     await onAdd(data);
     setCreating(false);
+  };
+
+  const handleDragEnd = () => {
+    setDraggingId(null);
+    setDropTarget(null);
+  };
+
+  const handleCardDragOver = (e: React.DragEvent<HTMLDivElement>, targetId: number, status: TaskStatus) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (draggingId === null || draggingId === targetId) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isTop = e.clientY < rect.top + rect.height / 2;
+
+    if (isTop) {
+      setDropTarget({ status, insertBeforeId: targetId });
+    } else {
+      const colTasks = getColumnTasks(status);
+      const idx = colTasks.findIndex(t => t.id === targetId);
+      const nextId = idx < colTasks.length - 1 ? colTasks[idx + 1].id : null;
+      setDropTarget({ status, insertBeforeId: nextId });
+    }
+  };
+
+  const handleColumnDragOver = (e: React.DragEvent<HTMLDivElement>, status: TaskStatus) => {
+    e.preventDefault();
+    if (draggingId === null) return;
+    setDropTarget({ status, insertBeforeId: null });
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>, status: TaskStatus) => {
+    e.preventDefault();
+    if (draggingId === null) return;
+
+    const taskId = draggingId;
+    const fromTask = tasks.find(t => t.id === taskId);
+    if (!fromTask) return;
+
+    const fromStatus = fromTask.status;
+    const insertBeforeId = dropTarget?.insertBeforeId ?? null;
+
+    setUserOrder(prev => {
+      const next: Record<TaskStatus, number[]> = { ...prev };
+      next[fromStatus] = prev[fromStatus].filter((id: number) => id !== taskId);
+      const baseTarget = (fromStatus === status ? next[fromStatus] : prev[status]).filter((id: number) => id !== taskId);
+      if (insertBeforeId === null) {
+        next[status] = [...baseTarget, taskId];
+      } else {
+        const idx = baseTarget.indexOf(insertBeforeId);
+        const arr = [...baseTarget];
+        arr.splice(idx === -1 ? arr.length : idx, 0, taskId);
+        next[status] = arr;
+      }
+      return next;
+    });
+
+    if (fromStatus !== status) {
+      onUpdate(taskId, { status });
+    }
+
+    setDraggingId(null);
+    setDropTarget(null);
   };
 
   return (
@@ -87,9 +168,23 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
         {columns.map((status) => {
           const col = statusColors[status];
-          const filtered = sortTasks(tasks.filter((t) => t.status === status), sortKey);
+          const colTasks = getColumnTasks(status);
+          const filtered = sortKey === 'none' ? colTasks : sortTasks(colTasks, sortKey);
+          const isDropCol = dropTarget?.status === status && draggingId !== null;
+
           return (
-            <div key={status} style={{ background: '#f8fafc', borderRadius: 12, padding: 16 }}>
+            <div
+              key={status}
+              onDragOver={(e) => handleColumnDragOver(e, status)}
+              onDrop={(e) => handleDrop(e, status)}
+              style={{
+                background: isDropCol ? '#f0f7ff' : '#f8fafc',
+                borderRadius: 12, padding: 16,
+                border: `2px ${isDropCol ? 'dashed #2563eb' : 'solid transparent'}`,
+                transition: 'background 0.15s, border-color 0.15s',
+                minHeight: 100,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span style={{
                   backgroundColor: col.bg, color: col.text,
@@ -99,10 +194,30 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
                 </span>
                 <span style={{ fontSize: 13, color: '#94a3b8' }}>{filtered.length}</span>
               </div>
+
               {filtered.map((task) => (
-                <TaskCard key={task.id} task={task} settingsList={settingsList} onUpdate={onUpdate} onDelete={onDelete} />
+                <div key={task.id}>
+                  {isDropCol && dropTarget?.insertBeforeId === task.id && (
+                    <div style={{ height: 3, background: '#2563eb', borderRadius: 2, margin: '2px 0 6px' }} />
+                  )}
+                  <TaskCard
+                    task={task}
+                    settingsList={settingsList}
+                    onUpdate={onUpdate}
+                    onDelete={onDelete}
+                    isDragging={draggingId === task.id}
+                    onDragStart={() => setDraggingId(task.id)}
+                    onDragEnd={handleDragEnd}
+                    onDragOver={(e: React.DragEvent<HTMLDivElement>) => handleCardDragOver(e, task.id, status)}
+                  />
+                </div>
               ))}
-              {filtered.length === 0 && (
+
+              {isDropCol && dropTarget?.insertBeforeId === null && (
+                <div style={{ height: 3, background: '#2563eb', borderRadius: 2, margin: '2px 0' }} />
+              )}
+
+              {filtered.length === 0 && !draggingId && (
                 <p style={{ fontSize: 13, color: '#cbd5e1', textAlign: 'center', padding: '20px 0' }}>
                   タスクなし
                 </p>
