@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { statusColors } from '../styles';
-import type { Task, TaskFormData, TaskStatus } from '../types';
+import type { Task, TaskFormData, TaskStatus, NotificationSettings } from '../types';
 import { TaskCard } from './TaskCard';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
@@ -10,6 +10,7 @@ interface Props {
   tasks: Task[];
   loading: boolean;
   error: string | null;
+  settingsList: NotificationSettings[];
   onAdd: (data: TaskFormData) => Promise<void>;
   onUpdate: (id: number, data: Partial<TaskFormData>) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
@@ -17,7 +18,7 @@ interface Props {
 
 const columns: TaskStatus[] = ['todo', 'in_progress', 'done'];
 
-export function TaskBoard({ tasks, loading, error, onAdd, onUpdate, onDelete }: Props) {
+export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate, onDelete }: Props) {
   const [creating, setCreating] = useState(false);
 
   const handleAdd = async (data: TaskFormData) => {
@@ -60,7 +61,7 @@ export function TaskBoard({ tasks, loading, error, onAdd, onUpdate, onDelete }: 
                 <span style={{ fontSize: 13, color: '#94a3b8' }}>{filtered.length}</span>
               </div>
               {filtered.map((task) => (
-                <TaskCard key={task.id} task={task} onUpdate={onUpdate} onDelete={onDelete} />
+                <TaskCard key={task.id} task={task} settingsList={settingsList} onUpdate={onUpdate} onDelete={onDelete} />
               ))}
               {filtered.length === 0 && (
                 <p style={{ fontSize: 13, color: '#cbd5e1', textAlign: 'center', padding: '20px 0' }}>

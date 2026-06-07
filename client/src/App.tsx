@@ -38,6 +38,7 @@ function App() {
         tasks={tasks}
         loading={tasksLoading}
         error={error}
+        settingsList={settingsList}
         onAdd={addTask}
         onUpdate={updateTask}
         onDelete={deleteTask}

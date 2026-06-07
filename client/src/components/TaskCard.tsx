@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { badge, priorityColors } from '../styles';
-import type { Task, TaskFormData, TaskStatus } from '../types';
+import type { Task, TaskFormData, TaskStatus, NotificationSettings } from '../types';
+import { getDeadlineColor } from '../utils/deadlineColor';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
 
 interface Props {
   task: Task;
+  settingsList: NotificationSettings[];
   onUpdate: (id: number, data: Partial<TaskFormData>) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
 }
 
 const statusOrder: TaskStatus[] = ['todo', 'in_progress', 'done'];
 
-export function TaskCard({ task, onUpdate, onDelete }: Props) {
+export function TaskCard({ task, settingsList, onUpdate, onDelete }: Props) {
   const [editing, setEditing] = useState(false);
 
   const nextStatus = () => {
@@ -34,6 +36,8 @@ export function TaskCard({ task, onUpdate, onDelete }: Props) {
     await onUpdate(task.id, data);
     setEditing(false);
   };
+
+  const deadlineColor = getDeadlineColor(task.due_date, settingsList);
 
   return (
     <>
@@ -62,7 +66,21 @@ export function TaskCard({ task, onUpdate, onDelete }: Props) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
           <span style={badge(priorityColors[task.priority])}>{priorityColors[task.priority].label}</span>
           {task.due_date && (
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDate(task.due_date)}</span>
+            deadlineColor ? (
+              <span style={{
+                fontSize: 11,
+                color: deadlineColor.text,
+                background: deadlineColor.bg,
+                border: `1px solid ${deadlineColor.border}`,
+                borderRadius: 4,
+                padding: '1px 6px',
+                fontWeight: 600,
+              }}>
+                期限: {formatDueDate(task.due_date)}
+              </span>
+            ) : (
+              <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDate(task.due_date)}</span>
+            )
           )}
           <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>
             {task.status !== 'todo' && (

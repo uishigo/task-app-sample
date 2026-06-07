@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { X, Bell } from 'lucide-react';
 import type { Task, NotificationSettings } from '../types';
+import { toMs, getTierColors, settingLabel } from '../utils/deadlineColor';
 
 interface Props {
   tasks: Task[];
@@ -12,30 +13,6 @@ function formatDueDate(dueDate: string): string {
   const month = d.getMonth() + 1;
   const day = d.getDate();
   return `${month}/${day} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-}
-
-function toMs(s: NotificationSettings): number {
-  return s.unit === 'hours' ? s.value * 3600000 : s.value * 86400000;
-}
-
-function settingLabel(s: NotificationSettings): string {
-  return `${s.value}${s.unit === 'hours' ? '時間' : '日'}以内`;
-}
-
-// 赤→橙→アンバー→黄→薄黄 の5段階。tierIndex=0が最も緊急
-const COLOR_STOPS = [
-  { bg: '#fee2e2', border: '#fca5a5', text: '#991b1b', accent: '#dc2626' },
-  { bg: '#ffedd5', border: '#fdba74', text: '#9a3412', accent: '#ea580c' },
-  { bg: '#fef3c7', border: '#fcd34d', text: '#92400e', accent: '#d97706' },
-  { bg: '#fefce8', border: '#fde68a', text: '#854d0e', accent: '#ca8a04' },
-  { bg: '#fffbeb', border: '#fde047', text: '#713f12', accent: '#a16207' },
-];
-
-function getTierColors(n: number) {
-  if (n === 1) return [COLOR_STOPS[0]];
-  return Array.from({ length: n }, (_, i) =>
-    COLOR_STOPS[Math.round(i * (COLOR_STOPS.length - 1) / (n - 1))]
-  );
 }
 
 function dismissKey(task: Task): string {
