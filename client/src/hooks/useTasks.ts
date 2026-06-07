@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { supabase } from '../supabase';
 import type { Task, TaskFormData } from '../types';
@@ -10,7 +10,7 @@ export function useTasks(userId: string | undefined) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -21,15 +21,17 @@ export function useTasks(userId: string | undefined) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const addTask = async (form: TaskFormData) => {
-    const { data } = await axios.post<Task>(`${API}/tasks`, form);
+    const payload = { ...form, due_date: form.due_date || null };
+    const { data } = await axios.post<Task>(`${API}/tasks`, payload);
     setTasks((prev) => [data, ...prev]);
   };
 
   const updateTask = async (id: number, form: Partial<TaskFormData>) => {
-    const { data } = await axios.put<Task>(`${API}/tasks/${id}`, form);
+    const payload = 'due_date' in form ? { ...form, due_date: form.due_date || null } : form;
+    const { data } = await axios.put<Task>(`${API}/tasks/${id}`, payload);
     setTasks((prev) => prev.map((t) => (t.id === id ? data : t)));
   };
 
@@ -40,19 +42,22 @@ export function useTasks(userId: string | undefined) {
 
   useEffect(() => {
     if (!userId) return;
-    fetchTasks();
 
     const channel = supabase
       .channel('tasks')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => {
         fetchTasks();
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          fetchTasks();
+        }
+      });
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, fetchTasks]);
 
   return { tasks, loading, error, addTask, updateTask, deleteTask };
 }

@@ -62,7 +62,7 @@ export function TaskCard({ task, onUpdate, onDelete }: Props) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
           <span style={badge(priorityColors[task.priority])}>{priorityColors[task.priority].label}</span>
           {task.due_date && (
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>期日: {task.due_date}</span>
+            <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDate(task.due_date)}</span>
           )}
           <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>
             {task.status !== 'todo' && (
@@ -85,6 +85,13 @@ export function TaskCard({ task, onUpdate, onDelete }: Props) {
       )}
     </>
   );
+}
+
+function formatDueDate(value: string): string {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
+  if (!match) return value;
+  const [, year, month, day, hour, min] = match;
+  return hour ? `${year}/${month}/${day} ${hour}:${min}` : `${year}/${month}/${day}`;
 }
 
 const iconBtn: React.CSSProperties = {

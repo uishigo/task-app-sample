@@ -9,6 +9,16 @@ const defaultForm: TaskFormData = {
   due_date: '',
 };
 
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES = ['00', '10', '20', '30', '40', '50'];
+
+function toDatetimeLocalValue(value: string): string {
+  if (!value) return '';
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/);
+  if (!match) return '';
+  return `${match[1]}T${match[2] ?? '00:00'}`;
+}
+
 interface Props {
   initial?: Task;
   onSubmit: (data: TaskFormData) => Promise<void>;
@@ -16,17 +26,38 @@ interface Props {
 }
 
 export function TaskForm({ initial, onSubmit, onCancel }: Props) {
-  const { values, handleChange } = useForm<TaskFormData>(
+  const { values, handleChange, setValues } = useForm<TaskFormData>(
     initial
       ? {
           title: initial.title,
           description: initial.description,
           status: initial.status,
           priority: initial.priority,
-          due_date: initial.due_date ?? '',
+          due_date: toDatetimeLocalValue(initial.due_date ?? ''),
         }
       : defaultForm
   );
+
+  const [datePart = '', timePart = ''] = values.due_date.split('T');
+  const [currentHour = '00', currentMinute = '00'] = timePart.split(':');
+
+  const handleDatePartChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const d = e.target.value;
+    setValues((prev) => ({
+      ...prev,
+      due_date: d ? `${d}T${currentHour}:${currentMinute}` : '',
+    }));
+  };
+
+  const handleHourChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (!datePart) return;
+    setValues((prev) => ({ ...prev, due_date: `${datePart}T${e.target.value}:${currentMinute}` }));
+  };
+
+  const handleMinuteChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (!datePart) return;
+    setValues((prev) => ({ ...prev, due_date: `${datePart}T${currentHour}:${e.target.value}` }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,13 +108,31 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
       </div>
       <div style={{ marginBottom: 20 }}>
         <label style={labelStyle}>期日</label>
-        <input
-          type="date"
-          name="due_date"
-          value={values.due_date}
-          onChange={handleChange}
-          style={inputStyle}
-        />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: 6, alignItems: 'center' }}>
+          <input
+            type="date"
+            value={datePart}
+            onChange={handleDatePartChange}
+            style={inputStyle}
+          />
+          <select
+            value={currentHour}
+            onChange={handleHourChange}
+            disabled={!datePart}
+            style={{ ...inputStyle, width: 'auto' }}
+          >
+            {HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
+          </select>
+          <span style={{ color: '#374151', fontWeight: 600 }}>:</span>
+          <select
+            value={currentMinute}
+            onChange={handleMinuteChange}
+            disabled={!datePart}
+            style={{ ...inputStyle, width: 'auto' }}
+          >
+            {MINUTES.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </div>
       </div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <button type="button" onClick={onCancel} style={cancelBtnStyle}>キャンセル</button>
