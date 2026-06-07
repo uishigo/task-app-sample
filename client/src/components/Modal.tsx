@@ -6,6 +6,11 @@ interface Props {
   children: React.ReactNode;
 }
 
+/**
+ * オーバーレイモーダル。
+ * 背景（オーバーレイ）クリックで閉じるが、モーダル本体のクリックは
+ * stopPropagation で伝播を止めて誤閉じを防ぐ。
+ */
 export function Modal({ title, onClose, children }: Props) {
   return (
     <div

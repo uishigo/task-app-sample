@@ -2,6 +2,7 @@ import { useForm } from '../hooks/useForm';
 import { formLabel, formInput } from '../styles';
 import type { Task, TaskFormData } from '../types';
 
+/** 新規作成時のデフォルト値 */
 const defaultForm: TaskFormData = {
   title: '',
   description: '',
@@ -10,9 +11,17 @@ const defaultForm: TaskFormData = {
   due_date: '',
 };
 
+/** 時刻の時ドロップダウン用（00〜23） */
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+/** 時刻の分ドロップダウン用（10分刻み） */
 const MINUTES = ['00', '10', '20', '30', '40', '50'];
 
+/**
+ * ISO / datetime-local 文字列を <input type="date"> + セレクトボックスで扱える
+ * "YYYY-MM-DDTHH:MM" 形式に変換する。
+ * DB の ISO 8601 値（UTC）をそのまま new Date() すると現地時間に変換されるため、
+ * フォームでの表示は常にローカルタイムとなる。
+ */
 function toDatetimeLocalValue(value: string): string {
   if (!value) return '';
   const d = new Date(value);
@@ -25,12 +34,19 @@ function toDatetimeLocalValue(value: string): string {
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
+/** タスク作成・編集フォームのプロパティ */
 interface Props {
+  /** 渡すと編集モード（既存値でフォームを初期化する） */
   initial?: Task;
   onSubmit: (data: TaskFormData) => Promise<void>;
   onCancel: () => void;
 }
 
+/**
+ * タスク作成・編集フォーム。
+ * 期日は日付ピッカーと時/分セレクトボックスに分割して管理し、
+ * due_date フィールドを "YYYY-MM-DDTHH:MM" 形式で保持する。
+ */
 export function TaskForm({ initial, onSubmit, onCancel }: Props) {
   const { values, handleChange, setValues } = useForm<TaskFormData>(
     initial
@@ -44,9 +60,11 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
       : defaultForm
   );
 
+  // due_date を日付部分と時刻部分に分割して各コントロールにバインドする
   const [datePart = '', timePart = ''] = values.due_date.split('T');
   const [currentHour = '00', currentMinute = '00'] = timePart ? timePart.split(':') : [];
 
+  /** 日付ピッカーが変わったとき: 時刻部分を維持したまま日付だけ更新する */
   const handleDatePartChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const d = e.target.value;
     setValues((prev) => ({
@@ -55,11 +73,13 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
     }));
   };
 
+  /** 時セレクトが変わったとき: 日付未選択なら何もしない */
   const handleHourChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     if (!datePart) return;
     setValues((prev) => ({ ...prev, due_date: `${datePart}T${e.target.value}:${currentMinute}` }));
   };
 
+  /** 分セレクトが変わったとき: 日付未選択なら何もしない */
   const handleMinuteChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     if (!datePart) return;
     setValues((prev) => ({ ...prev, due_date: `${datePart}T${currentHour}:${e.target.value}` }));
@@ -121,6 +141,7 @@ export function TaskForm({ initial, onSubmit, onCancel }: Props) {
             onChange={handleDatePartChange}
             style={formInput}
           />
+          {/* 日付が未選択の間は時刻セレクトを無効化する */}
           <select
             value={currentHour}
             onChange={handleHourChange}

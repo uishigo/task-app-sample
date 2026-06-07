@@ -4,9 +4,11 @@ import type { Session } from '@supabase/supabase-js';
 interface Props {
   session: Session;
   onSignOut: () => void;
+  /** ベルアイコンクリックで期限アラート設定モーダルを開く */
   onOpenNotificationSettings: () => void;
 }
 
+/** アプリ上部のナビゲーションバー。ログインユーザーのメールアドレスとアクションボタンを表示する */
 export function Header({ session, onSignOut, onOpenNotificationSettings }: Props) {
   return (
     <header style={{

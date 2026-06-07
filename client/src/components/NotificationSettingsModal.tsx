@@ -9,9 +9,21 @@ interface Props {
   onClose: () => void;
 }
 
+/**
+ * 期限アラート設定を編集するモーダル。
+ * - 設定は最大 5 件まで追加できる
+ * - 保存ボタンで onSave を呼び出すまで外部ステートには反映されない
+ */
 export function NotificationSettingsModal({ settingsList, onSave, onClose }: Props) {
+  // モーダル内のみで管理するローカルコピー。保存時に親へ渡す。
   const [list, setList] = useState<NotificationSettings[]>(settingsList);
 
+  /**
+   * 指定インデックスの設定を部分更新する。
+   * 単位変更時に値が上限を超えていた場合は上限にクランプする。
+   * - hours: 最大 23
+   * - days: 最大 7
+   */
   const updateItem = (index: number, patch: Partial<NotificationSettings>) => {
     setList(prev => prev.map((item, i) => {
       if (i !== index) return item;
@@ -26,11 +38,16 @@ export function NotificationSettingsModal({ settingsList, onSave, onClose }: Pro
     setList(prev => prev.filter((_, i) => i !== index));
   };
 
+  /** 設定を追加する。5 件を超える場合は何もしない */
   const addItem = () => {
     if (list.length >= 5) return;
     setList(prev => [...prev, { unit: 'hours', value: 1 }]);
   };
 
+  /**
+   * 数値入力フィールドの onChange ハンドラー。
+   * 非数値・1未満・上限超過の入力を弾き、1〜max の範囲にクランプする。
+   */
   const handleValueChange = (index: number, raw: string, unit: NotificationUnit) => {
     const n = parseInt(raw);
     if (isNaN(n)) return;

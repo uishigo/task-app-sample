@@ -5,11 +5,16 @@ import type { Task, TaskFormData } from '../types';
 
 const API = import.meta.env.VITE_API_URL as string;
 
+/**
+ * タスクの CRUD 操作と Supabase Realtime によるリアルタイム同期を管理するフック。
+ * userId が変わると Realtime チャンネルを再購読してタスクを再取得する。
+ */
 export function useTasks(userId: string | undefined) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** サーバーから全タスクを取得してステートを上書きする */
   const fetchTasks = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -23,12 +28,15 @@ export function useTasks(userId: string | undefined) {
     }
   }, []);
 
+  /** タスクを新規作成し、ローカルのリストの先頭に追加する */
   const addTask = async (form: TaskFormData) => {
+    // フォームのローカル日時文字列を ISO 8601 に変換してサーバーに送る
     const payload = { ...form, due_date: form.due_date ? new Date(form.due_date).toISOString() : null };
     const { data } = await axios.post<Task>(`${API}/tasks`, payload);
     setTasks((prev) => [data, ...prev]);
   };
 
+  /** タスクを部分更新する。due_date が含まれる場合のみ ISO 変換する */
   const updateTask = async (id: number, form: Partial<TaskFormData>) => {
     const payload = 'due_date' in form
       ? { ...form, due_date: form.due_date ? new Date(form.due_date).toISOString() : null }
@@ -37,6 +45,7 @@ export function useTasks(userId: string | undefined) {
     setTasks((prev) => prev.map((t) => (t.id === id ? data : t)));
   };
 
+  /** タスクを削除し、ローカルのリストからも取り除く */
   const deleteTask = async (id: number) => {
     await axios.delete(`${API}/tasks/${id}`);
     setTasks((prev) => prev.filter((t) => t.id !== id));
@@ -45,6 +54,8 @@ export function useTasks(userId: string | undefined) {
   useEffect(() => {
     if (!userId) return;
 
+    // tasks テーブルへの INSERT / UPDATE / DELETE を購読し、変更があれば再取得する
+    // 楽観的更新は行わず、常にサーバーの値を正とする
     const channel = supabase
       .channel('tasks')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => {

@@ -8,6 +8,13 @@ import { TaskBoard } from './components/TaskBoard';
 import { DeadlineAlert } from './components/DeadlineAlert';
 import { NotificationSettingsModal } from './components/NotificationSettingsModal';
 
+/**
+ * アプリのルートコンポーネント。
+ * 認証状態に応じてログイン画面とメイン画面を切り替える。
+ * - loading 中: スピナー代わりのローディングテキストを表示
+ * - 未認証: AuthForm のみ表示
+ * - 認証済み: Header + DeadlineAlert + TaskBoard + 設定モーダルを表示
+ */
 function App() {
   const { session, loading, signOut } = useAuth();
   const { tasks, loading: tasksLoading, error, addTask, updateTask, deleteTask } = useTasks(session?.user.id);

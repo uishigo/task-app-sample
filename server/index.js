@@ -1,3 +1,4 @@
+// 開発環境では自己署名証明書を許可する（Supabase のローカル接続で必要になることがある）
 if (process.env.NODE_ENV !== 'production') {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 }
@@ -14,14 +15,21 @@ const app = express();
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
 
+// 15 分間に 100 リクエストまでに制限するレートリミッター
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
 app.use(limiter);
 
+// サービスキーを使って Supabase に接続する（認証済みユーザーの代理操作のため）
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_KEY
 );
 
+/**
+ * 認証ミドルウェア。
+ * Authorization ヘッダーの Bearer トークンを Supabase で検証し、
+ * 有効な場合は req.user にユーザー情報をセットして次のハンドラーへ進む。
+ */
 async function authenticate(req, res, next) {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
@@ -34,9 +42,16 @@ async function authenticate(req, res, next) {
   next();
 }
 
+/** 許可するステータス値 */
 const VALID_STATUSES = ['todo', 'in_progress', 'done'];
+/** 許可する優先度値 */
 const VALID_PRIORITIES = ['high', 'medium', 'low'];
 
+/**
+ * タスクのリクエストボディを検証する。
+ * フィールドが存在する場合のみ検証し、部分更新（PATCH 相当）にも対応できるようにする。
+ * @returns {string[]} エラーメッセージの配列。空なら検証通過
+ */
 function validateTask(body) {
   const errors = [];
   if (body.title !== undefined) {
@@ -55,6 +70,7 @@ function validateTask(body) {
   return errors;
 }
 
+/** 認証ユーザーのタスク一覧を作成日時の降順で返す */
 app.get('/api/tasks', authenticate, async (req, res) => {
   const { data, error } = await supabase
     .from('tasks')
@@ -66,6 +82,7 @@ app.get('/api/tasks', authenticate, async (req, res) => {
   res.json(data);
 });
 
+/** タスクを新規作成する。title は必須、その他はデフォルト値あり */
 app.post('/api/tasks', authenticate, async (req, res) => {
   const { title, description = '', status = 'todo', priority = 'medium', due_date = null } = req.body;
 
@@ -83,6 +100,11 @@ app.post('/api/tasks', authenticate, async (req, res) => {
   res.status(201).json(data);
 });
 
+/**
+ * タスクを更新する。
+ * 存在するフィールドのみを更新対象とし（部分更新）、updated_at を現在時刻に設定する。
+ * 別ユーザーのタスクは .eq('user_id') で除外され、該当なしの場合は 404 を返す。
+ */
 app.put('/api/tasks/:id', authenticate, async (req, res) => {
   const { id } = req.params;
   const { title, description, status, priority, due_date } = req.body;
@@ -102,7 +124,7 @@ app.put('/api/tasks/:id', authenticate, async (req, res) => {
     .from('tasks')
     .update(updates)
     .eq('id', id)
-    .eq('user_id', req.user.id)
+    .eq('user_id', req.user.id) // 他ユーザーのタスクを更新できないよう制限する
     .select()
     .single();
 
@@ -111,6 +133,7 @@ app.put('/api/tasks/:id', authenticate, async (req, res) => {
   res.json(data);
 });
 
+/** タスクを削除する。204 No Content を返す */
 app.delete('/api/tasks/:id', authenticate, async (req, res) => {
   const { id } = req.params;
 
@@ -118,7 +141,7 @@ app.delete('/api/tasks/:id', authenticate, async (req, res) => {
     .from('tasks')
     .delete()
     .eq('id', id)
-    .eq('user_id', req.user.id);
+    .eq('user_id', req.user.id); // 他ユーザーのタスクを削除できないよう制限する
 
   if (error) return res.status(500).json({ error: error.message });
   res.status(204).send();

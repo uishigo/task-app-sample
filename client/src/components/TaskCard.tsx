@@ -7,6 +7,7 @@ import { formatDueDateFull } from '../utils/dateFormat';
 import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
 
+// 表示対象タスク・通知設定・CRUD ハンドラ・ドラッグ操作コールバックをまとめたプロパティ
 interface Props {
   task: Task;
   settingsList: NotificationSettings[];
@@ -18,6 +19,11 @@ interface Props {
   onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
 }
 
+/**
+ * 単一タスクのカードコンポーネント。
+ * - ドラッグ中は opacity を下げてドラッグ元を視覚的に示す
+ * - 期限が通知設定の閾値内に入ると期限バッジをアラート色で表示する
+ */
 export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, onDragStart, onDragEnd, onDragOver }: Props) {
   const [editing, setEditing] = useState(false);
 
@@ -26,6 +32,7 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
     setEditing(false);
   };
 
+  // 通知設定と現在時刻を照合して期限アラート色を決定する（null = 色なし）
   const deadlineColor = getDeadlineColor(task.due_date, settingsList);
 
   return (
@@ -65,6 +72,7 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
           <span style={badge(priorityColors[task.priority])}>{priorityColors[task.priority].label}</span>
           {task.due_date && (
             deadlineColor ? (
+              // アラート閾値内: tier に対応した色で期限を強調表示する
               <span style={{
                 fontSize: 11,
                 color: deadlineColor.text,
@@ -77,6 +85,7 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
                 期限: {formatDueDateFull(task.due_date)}
               </span>
             ) : (
+              // アラート閾値外: グレーで通常表示する
               <span style={{ fontSize: 11, color: '#94a3b8' }}>期限: {formatDueDateFull(task.due_date)}</span>
             )
           )}
@@ -92,6 +101,7 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
 }
 
 
+// 編集・削除ボタン共通のアイコンボタンスタイル
 const iconBtn: React.CSSProperties = {
   background: 'none', border: 'none', cursor: 'pointer',
   color: '#94a3b8', padding: 4, borderRadius: 6,

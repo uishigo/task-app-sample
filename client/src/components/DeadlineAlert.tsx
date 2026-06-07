@@ -4,19 +4,35 @@ import type { Task, NotificationSettings } from '../types';
 import { toMs, getTierColors, settingLabel } from '../utils/deadlineColor';
 import { formatDueDateShort } from '../utils/dateFormat';
 
+// tasks: アラート対象の全タスク、settingsList: ユーザーが設定した通知条件の一覧
 interface Props {
   tasks: Task[];
   settingsList: NotificationSettings[];
 }
 
-
+/**
+ * タスクの非表示（dismiss）を識別するキー。
+ * ID だけでなく due_date も含めることで、期限を変更したタスクが
+ * 再びアラートに表示されるようにする。
+ */
 function dismissKey(task: Task): string {
   return `${task.id}:${task.due_date ?? ''}`;
 }
 
+/**
+ * 期限が迫っているタスクを通知設定の tier ごとにまとめて表示するバナー。
+ * - 完了済みタスクと dismissed タスクは表示しない
+ * - 表示するタスクが 0 件なら null を返してバナー自体を非表示にする
+ * - tier は通知設定を期限の短い順にソートし、各 tier に色を割り当てる
+ */
 export function DeadlineAlert({ tasks, settingsList }: Props) {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
+  /**
+   * 通知設定を昇順ソートし、各 tier に対して
+   * 「前の tier の閾値 < 残り時間 <= この tier の閾値」のタスクを割り当てる。
+   * settingsList か tasks が変わったときだけ再計算する。
+   */
   const tiersWithColors = useMemo(() => {
     if (settingsList.length === 0) return [];
     const now = new Date();
@@ -39,6 +55,7 @@ export function DeadlineAlert({ tasks, settingsList }: Props) {
     });
   }, [tasks, settingsList]);
 
+  // dismissed を除外し、タスクが残っている tier だけに絞り込む
   const visibleTiers = tiersWithColors
     .map(tier => ({
       ...tier,

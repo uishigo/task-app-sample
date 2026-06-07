@@ -7,16 +7,24 @@ import { Modal } from './Modal';
 import { TaskForm } from './TaskForm';
 import { useDragAndDrop } from '../hooks/useDragAndDrop';
 
+/** カラムの並び替え方法 */
 type SortKey = 'none' | 'priority' | 'deadline';
 
+/** 優先度の数値順（小さいほど高優先）。sort の比較に使用 */
 const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
+/**
+ * タスク配列を指定のキーでソートして返す。
+ * - priority: high → medium → low の順
+ * - deadline: 期限が近い順。期限なしは末尾
+ */
 function sortTasks(tasks: Task[], key: SortKey): Task[] {
   if (key === 'none') return tasks;
   return [...tasks].sort((a, b) => {
     if (key === 'priority') {
       return priorityOrder[a.priority] - priorityOrder[b.priority];
     }
+    // deadline ソート: null を末尾に置くため null チェックを先に行う
     if (!a.due_date && !b.due_date) return 0;
     if (!a.due_date) return 1;
     if (!b.due_date) return -1;
@@ -24,6 +32,7 @@ function sortTasks(tasks: Task[], key: SortKey): Task[] {
   });
 }
 
+// ボード全体の状態と操作をまとめたプロパティ
 interface Props {
   tasks: Task[];
   loading: boolean;
@@ -34,8 +43,13 @@ interface Props {
   onDelete: (id: number) => Promise<void>;
 }
 
+/** カンバンボードに表示するカラムの順序 */
 const columns: TaskStatus[] = ['todo', 'in_progress', 'done'];
 
+/**
+ * 3 カラム構成のカンバンボード。
+ * ソート切替・タスク新規作成・ドラッグ＆ドロップによるステータス変更に対応する。
+ */
 export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate, onDelete }: Props) {
   const [creating, setCreating] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('none');
@@ -98,6 +112,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
         {columns.map((status) => {
           const col = statusColors[status];
+          // userOrder を反映した並び順でカードを取得し、ソートキーがある場合さらに並べ替える
           const colTasks = getColumnTasks(status);
           const filtered = sortKey === 'none' ? colTasks : sortTasks(colTasks, sortKey);
           const isDropCol = dropTarget?.status === status && draggingId !== null;
@@ -110,6 +125,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
               style={{
                 background: isDropCol ? '#f0f7ff' : '#f8fafc',
                 borderRadius: 12, padding: 16,
+                // ドロップ可能なカラムを青い破線で強調する
                 border: `2px ${isDropCol ? 'dashed #2563eb' : 'solid transparent'}`,
                 transition: 'background 0.15s, border-color 0.15s',
                 minHeight: 100,
@@ -127,6 +143,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
 
               {filtered.map((task) => (
                 <div key={task.id}>
+                  {/* ドロップインジケーター: カードの直前に表示する青いライン */}
                   {isDropCol && dropTarget?.insertBeforeId === task.id && (
                     <div style={{ height: 3, background: '#2563eb', borderRadius: 2, margin: '2px 0 6px' }} />
                   )}
@@ -143,6 +160,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
                 </div>
               ))}
 
+              {/* ドロップインジケーター: カラム末尾への挿入を示すライン */}
               {isDropCol && dropTarget?.insertBeforeId === null && (
                 <div style={{ height: 3, background: '#2563eb', borderRadius: 2, margin: '2px 0' }} />
               )}

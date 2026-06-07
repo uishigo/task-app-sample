@@ -5,6 +5,10 @@ import { formLabel, formInput } from '../styles';
 
 const initial = { email: '', password: '' };
 
+/**
+ * ログイン / 新規登録の切り替えができる認証フォーム。
+ * isSignUp フラグで表示内容と送信処理を切り替える。
+ */
 export function AuthForm() {
   const { signIn, signUp } = useAuth();
   const { values, handleChange } = useForm(initial);
@@ -84,6 +88,7 @@ export function AuthForm() {
 }
 
 
+// ログイン・登録ボタン共通スタイル
 const btnStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px 0',
