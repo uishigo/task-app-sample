@@ -3,6 +3,7 @@ import { useAuth } from './hooks/useAuth';
 import { useTasks } from './hooks/useTasks';
 import { useNotificationSettings } from './hooks/useNotificationSettings';
 import { AuthForm } from './components/AuthForm';
+import { ResetPasswordForm } from './components/ResetPasswordForm';
 import { Header } from './components/Header';
 import { TaskBoard } from './components/TaskBoard';
 import { DeadlineAlert } from './components/DeadlineAlert';
@@ -12,11 +13,12 @@ import { NotificationSettingsModal } from './components/NotificationSettingsModa
  * アプリのルートコンポーネント。
  * 認証状態に応じてログイン画面とメイン画面を切り替える。
  * - loading 中: スピナー代わりのローディングテキストを表示
+ * - パスワードリセットリンクから戻った場合: ResetPasswordForm を表示
  * - 未認証: AuthForm のみ表示
  * - 認証済み: Header + DeadlineAlert + TaskBoard + 設定モーダルを表示
  */
 function App() {
-  const { session, loading, signOut } = useAuth();
+  const { session, loading, isRecoveryMode, signOut } = useAuth();
   const { tasks, loading: tasksLoading, error, addTask, updateTask, deleteTask } = useTasks(session?.user.id);
   const { settingsList, updateSettingsList } = useNotificationSettings();
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -27,6 +29,10 @@ function App() {
         <p style={{ color: '#64748b' }}>読み込み中...</p>
       </div>
     );
+  }
+
+  if (isRecoveryMode) {
+    return <ResetPasswordForm />;
   }
 
   if (!session) {
