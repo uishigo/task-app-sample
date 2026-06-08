@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { useTasks } from './hooks/useTasks';
 import { useNotificationSettings } from './hooks/useNotificationSettings';
+import { usePushNotification } from './hooks/usePushNotification';
 import { AuthForm } from './components/AuthForm';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
 import { Header } from './components/Header';
@@ -21,7 +22,13 @@ function App() {
   const { session, loading, isRecoveryMode, signOut } = useAuth();
   const { tasks, loading: tasksLoading, error, addTask, updateTask, deleteTask, reorderTasks } = useTasks(session?.user.id);
   const { settingsList, updateSettingsList } = useNotificationSettings();
+  const { isSupported: pushSupported, isSubscribed: pushSubscribed, isLoading: pushLoading, error: pushError, subscribe, unsubscribe, syncSettings } = usePushNotification(settingsList);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  const handleSaveSettings = (newList: typeof settingsList) => {
+    updateSettingsList(newList);
+    syncSettings(newList);
+  };
 
   if (loading) {
     return (
@@ -60,8 +67,14 @@ function App() {
       {showSettingsModal && (
         <NotificationSettingsModal
           settingsList={settingsList}
-          onSave={updateSettingsList}
+          onSave={handleSaveSettings}
           onClose={() => setShowSettingsModal(false)}
+          pushSupported={pushSupported}
+          pushSubscribed={pushSubscribed}
+          pushLoading={pushLoading}
+          pushError={pushError}
+          onSubscribe={subscribe}
+          onUnsubscribe={unsubscribe}
         />
       )}
     </div>

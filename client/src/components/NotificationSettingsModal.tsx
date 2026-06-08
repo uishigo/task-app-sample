@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Bell, BellOff } from 'lucide-react';
 import { Modal } from './Modal';
 import type { NotificationSettings, NotificationUnit } from '../types';
 
@@ -7,6 +7,12 @@ interface Props {
   settingsList: NotificationSettings[];
   onSave: (settingsList: NotificationSettings[]) => void;
   onClose: () => void;
+  pushSupported: boolean;
+  pushSubscribed: boolean;
+  pushLoading: boolean;
+  pushError: string | null;
+  onSubscribe: () => void;
+  onUnsubscribe: () => void;
 }
 
 /**
@@ -14,7 +20,11 @@ interface Props {
  * - 設定は最大 5 件まで追加できる
  * - 保存ボタンで onSave を呼び出すまで外部ステートには反映されない
  */
-export function NotificationSettingsModal({ settingsList, onSave, onClose }: Props) {
+export function NotificationSettingsModal({
+  settingsList, onSave, onClose,
+  pushSupported, pushSubscribed, pushLoading, pushError,
+  onSubscribe, onUnsubscribe,
+}: Props) {
   // モーダル内のみで管理するローカルコピー。保存時に親へ渡す。
   const [list, setList] = useState<NotificationSettings[]>(settingsList);
 
@@ -58,6 +68,52 @@ export function NotificationSettingsModal({ settingsList, onSave, onClose }: Pro
   return (
     <Modal title="期限アラート設定" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 0' }}>
+
+        {/* Web Push 購読セクション */}
+        {pushSupported && (
+          <div style={{
+            padding: '12px 14px',
+            borderRadius: 8,
+            border: `1px solid ${pushSubscribed ? '#bbf7d0' : '#e5e7eb'}`,
+            background: pushSubscribed ? '#f0fdf4' : '#f9fafb',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#374151', display: 'flex', alignItems: 'center', gap: 6 }}>
+                {pushSubscribed ? <Bell size={14} color="#16a34a" /> : <BellOff size={14} color="#9ca3af" />}
+                ブラウザ通知（バックグラウンド）
+              </div>
+              <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>
+                {pushSubscribed
+                  ? 'ブラウザを閉じていても期限アラートが届きます'
+                  : '有効にするとブラウザを閉じていても通知が届きます'}
+              </div>
+              {pushError && <div style={{ fontSize: 12, color: '#ef4444', marginTop: 4 }}>{pushError}</div>}
+            </div>
+            <button
+              onClick={pushSubscribed ? onUnsubscribe : onSubscribe}
+              disabled={pushLoading}
+              style={{
+                padding: '6px 14px',
+                border: 'none',
+                borderRadius: 6,
+                background: pushSubscribed ? '#fee2e2' : '#2563eb',
+                color: pushSubscribed ? '#dc2626' : '#fff',
+                cursor: pushLoading ? 'not-allowed' : 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                opacity: pushLoading ? 0.7 : 1,
+              }}
+            >
+              {pushLoading ? '処理中...' : pushSubscribed ? '解除する' : '有効にする'}
+            </button>
+          </div>
+        )}
+
         {list.map((item, i) => (
           <div
             key={i}
