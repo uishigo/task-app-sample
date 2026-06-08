@@ -13,8 +13,8 @@ const defaultForm: TaskFormData = {
 
 /** 時刻の時ドロップダウン用（00〜23） */
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-/** 時刻の分ドロップダウン用（10分刻み） */
-const MINUTES = ['00', '10', '20', '30', '40', '50'];
+/** 時刻の分ドロップダウン用（5分刻み） */
+const MINUTES = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
 
 /**
  * ISO / datetime-local 文字列を <input type="date"> + セレクトボックスで扱える

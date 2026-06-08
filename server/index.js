@@ -329,8 +329,8 @@ async function checkAndNotify() {
   }
 }
 
-// 5 分おきにチェック。起動時にも即実行する。
-const NOTIFY_INTERVAL_MS = 5 * 60 * 1000;
+// 2 分おきにチェック。起動時にも即実行する。
+const NOTIFY_INTERVAL_MS = 2 * 60 * 1000;
 setInterval(checkAndNotify, NOTIFY_INTERVAL_MS);
 checkAndNotify();
 
