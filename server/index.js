@@ -11,11 +11,21 @@ const { createClient } = require('@supabase/supabase-js');
 const { rateLimit } = require('express-rate-limit');
 const webpush = require('web-push');
 
-webpush.setVapidDetails(
-  process.env.VAPID_EMAIL,
-  process.env.VAPID_PUBLIC_KEY,
+const VAPID_CONFIGURED = !!(
+  process.env.VAPID_EMAIL &&
+  process.env.VAPID_PUBLIC_KEY &&
   process.env.VAPID_PRIVATE_KEY
 );
+
+if (VAPID_CONFIGURED) {
+  webpush.setVapidDetails(
+    process.env.VAPID_EMAIL,
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+  );
+} else {
+  console.warn('VAPID env vars not set — push notifications disabled');
+}
 
 const app = express();
 
@@ -207,11 +217,13 @@ app.delete('/api/tasks/:id', authenticate, async (req, res) => {
 // ─── Web Push ───────────────────────────────────────────────────────────────
 
 app.get('/api/push/vapid-public-key', (req, res) => {
+  if (!VAPID_CONFIGURED) return res.status(503).json({ error: 'Push notifications not configured' });
   res.json({ publicKey: process.env.VAPID_PUBLIC_KEY });
 });
 
 /** 購読を登録（または通知設定を更新）する */
 app.post('/api/push/subscribe', authenticate, async (req, res) => {
+  if (!VAPID_CONFIGURED) return res.status(503).json({ error: 'Push notifications not configured' });
   const { subscription, notificationSettings } = req.body;
   if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
     return res.status(400).json({ error: 'Invalid subscription' });
@@ -255,38 +267,50 @@ function toMs(setting) {
     : setting.value * 86_400_000;
 }
 
-/**
- * 同じタスク × 閾値への重複送信を防ぐキャッシュ。
- * key: `${endpoint}:${taskId}:${thresholdLabel}` → { sentAt, ttl }
- * TTL はウィンドウ幅（thresholdMs - prevMs）に等しくし、
- * マルチデイ閾値でも同一ウィンドウ内の重複通知を防ぐ。
- */
-const sentCache = new Map();
-
-function shouldSend(key) {
-  const entry = sentCache.get(key);
-  return !entry || Date.now() - entry.sentAt > entry.ttl;
-}
-
 async function checkAndNotify() {
+  if (!VAPID_CONFIGURED) return;
+
   const { data: subs, error: subsError } = await supabase
     .from('push_subscriptions')
     .select('*');
   if (subsError || !subs?.length) return;
 
   const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+
+  // 期限切れのログを削除
+  await supabase.from('notification_log').delete().lt('expires_at', nowIso);
+
+  // 全サブスクリプションの送信済みログをまとめて取得（Issue 6: DB永続化）
+  const endpoints = subs.map(s => s.endpoint);
+  const { data: logEntries } = await supabase
+    .from('notification_log')
+    .select('endpoint, task_id, threshold_label')
+    .in('endpoint', endpoints);
+  const sentSet = new Set(
+    (logEntries ?? []).map(e => `${e.endpoint}:${e.task_id}:${e.threshold_label}`)
+  );
+
+  // 全ユーザーのタスクをまとめて取得（Issue 5: N+1解消）
+  const userIds = [...new Set(subs.map(s => s.user_id))];
+  const { data: allTasks } = await supabase
+    .from('tasks')
+    .select('id, title, due_date, user_id')
+    .in('user_id', userIds)
+    .neq('status', 'done')
+    .not('due_date', 'is', null);
+
+  const tasksByUser = {};
+  for (const task of (allTasks ?? [])) {
+    (tasksByUser[task.user_id] ??= []).push(task);
+  }
 
   for (const sub of subs) {
     const settings = sub.notification_settings;
     if (!Array.isArray(settings) || settings.length === 0) continue;
 
-    const { data: tasks } = await supabase
-      .from('tasks')
-      .select('id, title, due_date')
-      .eq('user_id', sub.user_id)
-      .neq('status', 'done')
-      .not('due_date', 'is', null);
-    if (!tasks?.length) continue;
+    const tasks = tasksByUser[sub.user_id] ?? [];
+    if (!tasks.length) continue;
 
     const sorted = [...settings].sort((a, b) => toMs(a) - toMs(b));
 
@@ -302,7 +326,7 @@ async function checkAndNotify() {
           ? `${sorted[i].value}時間以内`
           : `${sorted[i].value}日以内`;
         const cacheKey = `${sub.endpoint}:${task.id}:${label}`;
-        if (!shouldSend(cacheKey)) continue;
+        if (sentSet.has(cacheKey)) continue;
 
         const pushSub = {
           endpoint: sub.endpoint,
@@ -315,7 +339,13 @@ async function checkAndNotify() {
             body: task.title,
             tag: `task-${task.id}-${label}`,
           }));
-          sentCache.set(cacheKey, { sentAt: Date.now(), ttl: thresholdMs - prevMs });
+          sentSet.add(cacheKey);
+          await supabase.from('notification_log').upsert({
+            endpoint: sub.endpoint,
+            task_id: task.id,
+            threshold_label: label,
+            expires_at: new Date(now + (thresholdMs - prevMs)).toISOString(),
+          }, { onConflict: 'endpoint,task_id,threshold_label' });
         } catch (err) {
           // 410 Gone / 404 は購読が無効になったことを示すので削除する
           if (err.statusCode === 410 || err.statusCode === 404) {
@@ -330,9 +360,11 @@ async function checkAndNotify() {
 }
 
 // 2 分おきにチェック。起動時にも即実行する。
-const NOTIFY_INTERVAL_MS = 2 * 60 * 1000;
-setInterval(checkAndNotify, NOTIFY_INTERVAL_MS);
-checkAndNotify();
+if (VAPID_CONFIGURED) {
+  const NOTIFY_INTERVAL_MS = 2 * 60 * 1000;
+  setInterval(checkAndNotify, NOTIFY_INTERVAL_MS);
+  checkAndNotify();
+}
 
 // ─── サーバー起動 ─────────────────────────────────────────────────────────────
 
