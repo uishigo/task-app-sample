@@ -3,6 +3,8 @@ import { Plus, Trash2, Bell, BellOff } from 'lucide-react';
 import { Modal } from './Modal';
 import type { NotificationSettings, NotificationUnit } from '../types';
 
+type ListItem = NotificationSettings & { id: string };
+
 interface Props {
   settingsList: NotificationSettings[];
   onSave: (settingsList: NotificationSettings[]) => void;
@@ -26,7 +28,9 @@ export function NotificationSettingsModal({
   onSubscribe, onUnsubscribe,
 }: Props) {
   // モーダル内のみで管理するローカルコピー。保存時に親へ渡す。
-  const [list, setList] = useState<NotificationSettings[]>(settingsList);
+  const [list, setList] = useState<ListItem[]>(() =>
+    settingsList.map(s => ({ ...s, id: crypto.randomUUID() }))
+  );
 
   /**
    * 指定インデックスの設定を部分更新する。
@@ -51,7 +55,7 @@ export function NotificationSettingsModal({
   /** 設定を追加する。5 件を超える場合は何もしない */
   const addItem = () => {
     if (list.length >= 5) return;
-    setList(prev => [...prev, { unit: 'hours', value: 1 }]);
+    setList(prev => [...prev, { unit: 'hours', value: 1, id: crypto.randomUUID() }]);
   };
 
   /**
@@ -116,7 +120,7 @@ export function NotificationSettingsModal({
 
         {list.map((item, i) => (
           <div
-            key={i}
+            key={item.id}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -237,7 +241,7 @@ export function NotificationSettingsModal({
             キャンセル
           </button>
           <button
-            onClick={() => { onSave(list); onClose(); }}
+            onClick={() => { onSave(list.map(({ unit, value }) => ({ unit, value }))); onClose(); }}
             style={{
               padding: '6px 16px',
               border: 'none',
