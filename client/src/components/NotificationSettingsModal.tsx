@@ -5,6 +5,9 @@ import type { NotificationSettings, NotificationUnit } from '../types';
 
 type ListItem = NotificationSettings & { id: string };
 
+/** 単位ごとの入力値上限 */
+const MAX_VALUE: Record<NotificationUnit, number> = { hours: 23, days: 7 };
+
 interface Props {
   settingsList: NotificationSettings[];
   onSave: (settingsList: NotificationSettings[]) => void;
@@ -42,8 +45,8 @@ export function NotificationSettingsModal({
     setList(prev => prev.map((item, i) => {
       if (i !== index) return item;
       const next = { ...item, ...patch };
-      if (next.unit === 'hours' && next.value > 23) next.value = 23;
-      if (next.unit === 'days' && next.value > 7) next.value = 7;
+      const max = MAX_VALUE[next.unit];
+      if (next.value > max) next.value = max;
       return next;
     }));
   };
@@ -65,8 +68,12 @@ export function NotificationSettingsModal({
   const handleValueChange = (index: number, raw: string, unit: NotificationUnit) => {
     const n = parseInt(raw);
     if (isNaN(n)) return;
-    const max = unit === 'hours' ? 23 : 7;
-    updateItem(index, { value: Math.min(max, Math.max(1, n)) });
+    updateItem(index, { value: Math.min(MAX_VALUE[unit], Math.max(1, n)) });
+  };
+
+  const handleSave = () => {
+    onSave(list.map(({ unit, value }) => ({ unit, value })));
+    onClose();
   };
 
   return (
@@ -241,7 +248,7 @@ export function NotificationSettingsModal({
             キャンセル
           </button>
           <button
-            onClick={() => { onSave(list.map(({ unit, value }) => ({ unit, value }))); onClose(); }}
+            onClick={handleSave}
             style={{
               padding: '6px 16px',
               border: 'none',

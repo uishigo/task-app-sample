@@ -7,6 +7,12 @@ type Mode = 'login' | 'signup' | 'forgot';
 
 const initial = { email: '', password: '' };
 
+const MODE_TITLES: Record<Mode, string> = {
+  login: 'ログイン',
+  signup: '新規登録',
+  forgot: 'パスワード再設定',
+};
+
 /**
  * ログイン / 新規登録 / パスワード再設定申請 の切り替えができる認証フォーム。
  * mode ステートで表示内容と送信処理を切り替える。
@@ -45,12 +51,6 @@ export function AuthForm() {
     setResetSent(false);
   };
 
-  const titles: Record<Mode, string> = {
-    login: 'ログイン',
-    signup: '新規登録',
-    forgot: 'パスワード再設定',
-  };
-
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
       <div style={{ background: '#fff', borderRadius: 12, padding: 40, width: 360, boxShadow: '0 4px 24px rgba(0,0,0,0.08)' }}>
@@ -58,7 +58,7 @@ export function AuthForm() {
           Task App
         </h1>
         <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 20, color: '#334155' }}>
-          {titles[mode]}
+          {MODE_TITLES[mode]}
         </h2>
 
         {resetSent ? (

@@ -31,10 +31,7 @@ const app = express();
 
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
-
-// 15 分間に 100 リクエストまでに制限するレートリミッター
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
-app.use(limiter);
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }));
 
 // サービスキーを使って Supabase に接続する（認証済みユーザーの代理操作のため）
 const supabase = createClient(
@@ -104,11 +101,12 @@ app.get('/api/tasks', authenticate, async (req, res) => {
 app.post('/api/tasks', authenticate, async (req, res) => {
   const { title, description = '', status = 'todo', priority = 'medium', due_date = null } = req.body;
 
+  // validateTask は title が undefined の場合をスキップするため、POST では未送信も明示的にチェックする
   const errors = validateTask({ title, description, status, priority });
-  if (!title || title.trim().length === 0) errors.push('title is required');
+  if (title === undefined) errors.push('title is required');
   if (errors.length > 0) return res.status(400).json({ errors });
 
-  // 同一ユーザー・同一ステータスの最大 sort_order を取得して +1 する
+  // 同一ユーザー・同一ステータスの末尾に配置するため最大 sort_order を取得する
   const { data: maxRow } = await supabase
     .from('tasks')
     .select('sort_order')
@@ -138,20 +136,16 @@ app.post('/api/tasks', authenticate, async (req, res) => {
  */
 app.put('/api/tasks/:id', authenticate, async (req, res) => {
   const { id } = req.params;
-  const { title, description, status, priority, due_date } = req.body;
+  const { title, description, status, priority } = req.body;
 
   const errors = validateTask({ title, description, status, priority });
   if (errors.length > 0) return res.status(400).json({ errors });
 
-  const { sort_order } = req.body;
-
-  const updates = {};
-  if (title !== undefined) updates.title = title;
-  if (description !== undefined) updates.description = description;
-  if (status !== undefined) updates.status = status;
-  if (priority !== undefined) updates.priority = priority;
-  if (due_date !== undefined) updates.due_date = due_date;
-  if (sort_order !== undefined) updates.sort_order = sort_order;
+  // undefined のフィールドを除外して部分更新オブジェクトを構築する
+  const UPDATABLE_FIELDS = ['title', 'description', 'status', 'priority', 'due_date', 'sort_order'];
+  const updates = Object.fromEntries(
+    UPDATABLE_FIELDS.filter(k => req.body[k] !== undefined).map(k => [k, req.body[k]])
+  );
   updates.updated_at = new Date().toISOString();
 
   const { data, error } = await supabase
@@ -178,20 +172,18 @@ app.patch('/api/tasks/reorder', authenticate, async (req, res) => {
     return res.status(400).json({ error: 'orders must be a non-empty array' });
   }
 
+  // DB 書き込み前に全エントリのステータスを検証する
+  for (const { status } of orders) {
+    if (status !== undefined && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ error: `invalid status: ${status}` });
+    }
+  }
+
   const timestamp = new Date().toISOString();
   const updates = orders.map(({ id, sort_order, status }) => {
     const patch = { sort_order, updated_at: timestamp };
-    if (status !== undefined) {
-      if (!VALID_STATUSES.includes(status)) {
-        return Promise.resolve({ error: { message: `invalid status: ${status}` } });
-      }
-      patch.status = status;
-    }
-    return supabase
-      .from('tasks')
-      .update(patch)
-      .eq('id', id)
-      .eq('user_id', req.user.id);
+    if (status !== undefined) patch.status = status;
+    return supabase.from('tasks').update(patch).eq('id', id).eq('user_id', req.user.id);
   });
 
   const results = await Promise.all(updates);
@@ -262,11 +254,18 @@ app.delete('/api/push/unsubscribe', authenticate, async (req, res) => {
 
 // ─── 期限アラート スケジューラー ─────────────────────────────────────────────
 
-/** NotificationSettings をミリ秒に変換する */
+/** 通知設定をミリ秒に変換する */
 function toMs(setting) {
   return setting.unit === 'hours'
     ? setting.value * 3_600_000
     : setting.value * 86_400_000;
+}
+
+/** 通知設定を人間が読める期限ラベルに変換する（例: "3時間以内"、"2日以内"） */
+function formatThresholdLabel(setting) {
+  return setting.unit === 'hours'
+    ? `${setting.value}時間以内`
+    : `${setting.value}日以内`;
 }
 
 async function checkAndNotify() {
@@ -280,10 +279,9 @@ async function checkAndNotify() {
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
 
-  // 期限切れのログを削除
   await supabase.from('notification_log').delete().lt('expires_at', nowIso);
 
-  // 全サブスクリプションの送信済みログをまとめて取得（Issue 6: DB永続化）
+  // 全サブスクリプションの送信済みログをまとめて取得する（ループ内の N+1 を避けるため）
   const endpoints = subs.map(s => s.endpoint);
   const { data: logEntries } = await supabase
     .from('notification_log')
@@ -293,7 +291,7 @@ async function checkAndNotify() {
     (logEntries ?? []).map(e => `${e.endpoint}:${e.task_id}:${e.threshold_label}`)
   );
 
-  // 全ユーザーのタスクをまとめて取得（Issue 5: N+1解消）
+  // 全ユーザーのタスクをまとめて取得する（ループ内の N+1 を避けるため）
   const userIds = [...new Set(subs.map(s => s.user_id))];
   const { data: allTasks } = await supabase
     .from('tasks')
@@ -324,9 +322,7 @@ async function checkAndNotify() {
         const prevMs = i > 0 ? toMs(sorted[i - 1]) : 0;
         if (diff <= prevMs || diff > thresholdMs) continue;
 
-        const label = sorted[i].unit === 'hours'
-          ? `${sorted[i].value}時間以内`
-          : `${sorted[i].value}日以内`;
+        const label = formatThresholdLabel(sorted[i]);
         const cacheKey = `${sub.endpoint}:${task.id}:${label}`;
         if (sentSet.has(cacheKey)) continue;
 

@@ -33,6 +33,11 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
     setEditing(false);
   };
 
+  const handleDelete = () => {
+    setConfirmingDelete(false);
+    onDelete(task.id);
+  };
+
   // 通知設定と現在時刻を照合して期限アラート色を決定する（null = 色なし）
   const deadlineColor = getDeadlineColor(task.due_date, settingsList);
 
@@ -104,7 +109,7 @@ export function TaskCard({ task, settingsList, onUpdate, onDelete, isDragging, o
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button onClick={() => setConfirmingDelete(false)} style={cancelBtn}>キャンセル</button>
-            <button onClick={() => { setConfirmingDelete(false); onDelete(task.id); }} style={deleteBtn}>削除する</button>
+            <button onClick={handleDelete} style={deleteBtn}>削除する</button>
           </div>
         </Modal>
       )}

@@ -14,6 +14,9 @@ type SortKey = 'none' | 'priority' | 'deadline';
 /** 優先度の数値順（小さいほど高優先）。sort の比較に使用 */
 const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
+/** ソートキーの表示ラベル */
+const SORT_KEY_LABEL: Record<SortKey, string> = { none: 'なし', priority: '優先度', deadline: '期限' };
+
 /**
  * タスク配列を指定のキーでソートして返す。
  * - priority: high → medium → low の順
@@ -33,7 +36,6 @@ function sortTasks(tasks: Task[], key: SortKey): Task[] {
   });
 }
 
-// ボード全体の状態と操作をまとめたプロパティ
 interface Props {
   tasks: Task[];
   loading: boolean;
@@ -91,7 +93,7 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
                   transition: 'all 0.15s',
                 }}
               >
-                {key === 'none' ? 'なし' : key === 'priority' ? '優先度' : '期限'}
+                {SORT_KEY_LABEL[key]}
               </button>
             ))}
           </div>
@@ -114,9 +116,8 @@ export function TaskBoard({ tasks, loading, error, settingsList, onAdd, onUpdate
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
         {columns.map((status) => {
           const col = statusColors[status];
-          // DB の sort_order を反映した並び順でカードを取得し、ソートキーがある場合さらに並べ替える
           const colTasks = getColumnTasks(status);
-          const filtered = sortKey === 'none' ? colTasks : sortTasks(colTasks, sortKey);
+          const filtered = sortTasks(colTasks, sortKey);
           const isDropCol = dropTarget?.status === status && draggingId !== null;
 
           return (

@@ -28,6 +28,10 @@ function dismissKey(task: Task): string {
 export function DeadlineAlert({ tasks, settingsList }: Props) {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
+  const dismissTask = (task: Task) => {
+    setDismissed(prev => new Set([...prev, dismissKey(task)]));
+  };
+
   /**
    * 通知設定を昇順ソートし、各 tier に対して
    * 「前の tier の閾値 < 残り時間 <= この tier の閾値」のタスクを割り当てる。
@@ -65,10 +69,6 @@ export function DeadlineAlert({ tasks, settingsList }: Props) {
 
   if (visibleTiers.length === 0) return null;
 
-  const dismissTask = (task: Task) => {
-    setDismissed(prev => new Set([...prev, dismissKey(task)]));
-  };
-
   return (
     <div style={{
       background: '#fffbeb',
@@ -80,8 +80,8 @@ export function DeadlineAlert({ tasks, settingsList }: Props) {
     }}>
       <Bell size={18} style={{ color: '#d97706', flexShrink: 0, marginTop: 3 }} />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {visibleTiers.map((tier, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {visibleTiers.map((tier) => (
+          <div key={settingLabel(tier.setting)} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{
               fontSize: 12,
               fontWeight: 700,
