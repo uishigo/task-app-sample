@@ -255,6 +255,8 @@ app.delete('/api/push/unsubscribe', authenticate, async (req, res) => {
     .eq('user_id', req.user.id);
 
   if (error) return res.status(500).json({ error: error.message });
+
+  await supabase.from('notification_log').delete().eq('endpoint', endpoint);
   res.status(204).send();
 });
 
@@ -298,8 +300,7 @@ async function checkAndNotify() {
     .select('id, title, due_date, user_id')
     .in('user_id', userIds)
     .neq('status', 'done')
-    .not('due_date', 'is', null)
-    .limit(10000);
+    .not('due_date', 'is', null);
 
   const tasksByUser = {};
   for (const task of (allTasks ?? [])) {
@@ -340,13 +341,13 @@ async function checkAndNotify() {
             body: task.title,
             tag: `task-${task.id}-${label}`,
           }));
-          sentSet.add(cacheKey);
           await supabase.from('notification_log').upsert({
             endpoint: sub.endpoint,
             task_id: task.id,
             threshold_label: label,
             expires_at: new Date(now + (thresholdMs - prevMs)).toISOString(),
           }, { onConflict: 'endpoint,task_id,threshold_label' });
+          sentSet.add(cacheKey);
         } catch (err) {
           // 410 Gone / 404 は購読が無効になったことを示すので削除する
           if (err.statusCode === 410 || err.statusCode === 404) {
