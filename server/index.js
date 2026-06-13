@@ -257,15 +257,15 @@ function toMs(setting) {
 
 /**
  * 同じタスク × 閾値への重複送信を防ぐキャッシュ。
- * key: `${endpoint}:${taskId}:${thresholdLabel}` → 送信時刻 (ms)
- * 23 時間以内に同じキーが送信済みなら再送しない。
+ * key: `${endpoint}:${taskId}:${thresholdLabel}` → { sentAt, ttl }
+ * TTL はウィンドウ幅（thresholdMs - prevMs）に等しくし、
+ * マルチデイ閾値でも同一ウィンドウ内の重複通知を防ぐ。
  */
 const sentCache = new Map();
-const CACHE_TTL_MS = 23 * 60 * 60 * 1000;
 
 function shouldSend(key) {
-  const sentAt = sentCache.get(key);
-  return !sentAt || Date.now() - sentAt > CACHE_TTL_MS;
+  const entry = sentCache.get(key);
+  return !entry || Date.now() - entry.sentAt > entry.ttl;
 }
 
 async function checkAndNotify() {
@@ -315,7 +315,7 @@ async function checkAndNotify() {
             body: task.title,
             tag: `task-${task.id}-${label}`,
           }));
-          sentCache.set(cacheKey, Date.now());
+          sentCache.set(cacheKey, { sentAt: Date.now(), ttl: thresholdMs - prevMs });
         } catch (err) {
           // 410 Gone / 404 は購読が無効になったことを示すので削除する
           if (err.statusCode === 410 || err.statusCode === 404) {
