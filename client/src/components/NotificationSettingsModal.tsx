@@ -180,6 +180,19 @@ export function NotificationSettingsModal({
           </div>
         ))}
 
+        {list.length === 0 && (
+          <div style={{
+            padding: '12px 14px',
+            borderRadius: 8,
+            border: '1px solid #fde68a',
+            background: '#fffbeb',
+            fontSize: 13,
+            color: '#92400e',
+          }}>
+            アラートが0件です。保存すると期限通知は届きません。
+          </div>
+        )}
+
         {list.length < 5 && (
           <button
             onClick={addItem}
