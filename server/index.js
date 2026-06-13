@@ -298,7 +298,8 @@ async function checkAndNotify() {
     .select('id, title, due_date, user_id')
     .in('user_id', userIds)
     .neq('status', 'done')
-    .not('due_date', 'is', null);
+    .not('due_date', 'is', null)
+    .limit(10000);
 
   const tasksByUser = {};
   for (const task of (allTasks ?? [])) {
@@ -350,6 +351,7 @@ async function checkAndNotify() {
           // 410 Gone / 404 は購読が無効になったことを示すので削除する
           if (err.statusCode === 410 || err.statusCode === 404) {
             await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+            await supabase.from('notification_log').delete().eq('endpoint', sub.endpoint);
           } else {
             console.error('Push send error:', err.message);
           }
