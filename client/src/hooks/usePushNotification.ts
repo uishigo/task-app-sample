@@ -80,10 +80,13 @@ export function usePushNotification(settingsList: NotificationSettings[]) {
       const reg = await getReadySW();
       const subscription = await reg.pushManager.getSubscription();
       if (subscription) {
+        // ブラウザ側を先に解除してから、サーバー側を削除する。
+        // 逆順だとサーバー削除後にブラウザ解除が失敗した場合、
+        // ブラウザに購読が残ったままサーバー側レコードだけ消えて不整合になる。
+        await subscription.unsubscribe();
         await axios.delete(`${API_URL}/push/unsubscribe`, {
           data: { endpoint: subscription.endpoint },
         });
-        await subscription.unsubscribe();
       }
       setIsSubscribed(false);
     } catch (err) {
