@@ -4,6 +4,16 @@ import type { NotificationSettings } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL as string;
 
+/** SW登録失敗時の永久ハングを防ぐため、タイムアウト付きで serviceWorker.ready を待つ */
+function getReadySW(timeoutMs = 10_000): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Service Worker の準備がタイムアウトしました')), timeoutMs)
+    ),
+  ]);
+}
+
 /** VAPID 公開鍵（URL-safe Base64）を Uint8Array に変換する */
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -27,11 +37,10 @@ export function usePushNotification(settingsList: NotificationSettings[]) {
   // 既存の購読状態を確認
   useEffect(() => {
     if (!isSupported) return;
-    navigator.serviceWorker.ready.then(reg => {
-      reg.pushManager.getSubscription().then(sub => {
-        setIsSubscribed(!!sub);
-      });
-    });
+    getReadySW()
+      .then(reg => reg.pushManager.getSubscription())
+      .then(sub => setIsSubscribed(!!sub))
+      .catch(err => console.error('購読状態の確認に失敗:', err));
   }, [isSupported]);
 
   const subscribe = useCallback(async () => {
@@ -44,7 +53,7 @@ export function usePushNotification(settingsList: NotificationSettings[]) {
         setError('通知の許可が得られませんでした');
         return;
       }
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getReadySW();
       const { data } = await axios.get<{ publicKey: string }>(`${API_URL}/push/vapid-public-key`);
       const subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -68,7 +77,7 @@ export function usePushNotification(settingsList: NotificationSettings[]) {
     setIsLoading(true);
     setError(null);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getReadySW();
       const subscription = await reg.pushManager.getSubscription();
       if (subscription) {
         await axios.delete(`${API_URL}/push/unsubscribe`, {
@@ -89,7 +98,7 @@ export function usePushNotification(settingsList: NotificationSettings[]) {
   const syncSettings = useCallback(async (newSettingsList: NotificationSettings[]) => {
     if (!isSupported || !isSubscribed) return;
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getReadySW();
       const subscription = await reg.pushManager.getSubscription();
       if (!subscription) return;
       await axios.post(`${API_URL}/push/subscribe`, {
